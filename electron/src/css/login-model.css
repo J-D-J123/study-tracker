@@ -1,0 +1,110 @@
+/* Hidden by default; JS changes this to 'flex' when "Log In" is clicked */
+.modal-backdrop {
+  display: none; 
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(52, 78, 65, 0.78); /* Semi-transparent Pine Teal */
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal-close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  background: none;
+  border: none;
+  font-size: 22px;
+  color: #588157;
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  color: #344e41;
+}
+
+
+
+/* Centered popup card */
+.modal-box {
+  background: #ffffff;
+  border: 2px solid #a3b18a; /* Dry Sage */
+  border-radius: 10px;
+  padding: 28px 26px;
+  width: 90%;
+  max-width: 380px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+.modal-icon {
+  width: 42px;
+  height: auto;
+  margin-bottom: 8px;
+}
+
+.modal-box h2 {
+  margin: 0 0 8px 0;
+  color: #344e41; /* Pine Teal */
+  font-size: 22px;
+}
+
+.modal-subtext {
+  font-size: 13px;
+  color: #588157; /* Fern */
+  margin-bottom: 18px;
+  line-height: 1.4;
+}
+
+.modal-box form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.modal-box label {
+  font-size: 13px;
+  font-weight: bold;
+  color: #3a5a40; /* Hunter Green */
+}
+
+.modal-box input {
+  padding: 10px;
+  border: 1px solid #a3b18a;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.btn-submit {
+  margin-top: 6px;
+  padding: 10px;
+  background-color: #588157; /* Fern */
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-submit:hover {
+  background-color: #3a5a40; /* Hunter Green */
+}
+
+.modal-footer {
+  margin-top: 14px;
+  font-size: 13px;
+  color: #344e41;
+}
+
+.modal-footer a {
+  color: #588157;
+  font-weight: bold;
+  text-decoration: none;
+  margin-left: 4px;
+}

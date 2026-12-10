@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About - Study Tracker</title>
+  <link rel="stylesheet" href="../css/index.css">
+</head>
+<body>
+
+  <div class="navbar">
+    <a href="index.html">Home</a>
+    <a href="about.html" class="active">About</a>
+    <a href="demo.html">Demo</a>
+    <a href="index.html" class="right" title="Go Home">
+      <img src="../../icons/clock-no-background.png" alt="Study Tracker Icon" class="nav-icon">
+    </a>
+  </div>
+
+  <div class="header">
+    <h1>About Study Tracker</h1>
+    <p>Built for CMP_SC 3380 — Database Applications &amp; Information Systems</p>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h2>Project Overview</h2>
+      <p>
+        Study Tracker is a desktop time-tracking application designed around a normalized 3NF MySQL relational database.
+        It allows students to log study sessions, track break intervals, organize activities by color-coded categories,
+        tag topics, and measure progress toward weekly or semester study goals.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Database Architecture (3NF)</h2>
+      <p>
+        Backed by 9 relational tables (<code>USERS</code>, <code>USERPHONE</code>, <code>CATEGORY</code>, <code>ACTIVITY</code>,
+        <code>GOAL</code>, <code>ENTRY</code>, <code>BREAK</code>, <code>TOPIC</code>, and <code>TOPICTAG</code>) with
+        cascading deletes and dynamically derived durations.
+      </p>
+    </div>
+  </div>
+
+</body>
+</html>

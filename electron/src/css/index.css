@@ -1,0 +1,78 @@
+/* As taken from coolors.co/palettes/trending:
+*
+* "All the palettes on Coolors are available for your own commercial 
+* and non-commercial use and within your print and digital products"
+*  
+* These are the colors I will use throughout this project: 
+*   1.Dust Grey#dad7cd
+*       Subtle, soft tone mirroring dusted stone, ideal for inviting 
+*       warmth and understated sophistication.
+*   2. Dry Sage#a3b18a
+*       Gentle, earthy yellow-green whispers calm, blending the
+*       resilience of herbs with sunlight’s soft embrace.
+*   3. Fern#588157
+*       Earthy and grounding, this tone feels like sunlit leaves in 
+*       a tranquil woodland, gently inspiring resilience.
+*   4. Hunter Green#3a5a40
+*       Evokes rugged wilderness, rich forest canopies, and an
+*       earthy strength that embodies resilience and endurance.
+*   5. Pine Teal#344e41
+*       Cool teal whispers of pine needles and mountain rivers, 
+*       infusing spaces with fresh energy and serene harmony.
+*/
+
+
+/* Remove default white border around the window and set Dust Grey background */
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background-color: #dad7cd; /* Dust Grey */
+  color: #344e41;
+}
+
+
+.header {
+  padding: 80px; /* some padding */
+  text-align: center; /* center the text */
+  background: #344e41; /* green background */
+  color: white; /* white text color */
+}
+
+/* Increase the font size of the <h1> element */
+.header h1 {
+  font-size: 40px;
+}
+
+/* Style the top navigation bar */
+.navbar {
+  overflow: hidden; /* Hide overflow */
+  background-color: #333; /* Dark background color */
+}
+
+/* Style the navigation bar links */
+.navbar a {
+  float: left; /* Make sure that the links stay side-by-side */
+  display: block; /* Change the display to block, for responsive reasons (see below) */
+  color: white; /* White text color */
+  text-align: center; /* Center the text */
+  padding: 14px 20px; /* Add some padding */
+  text-decoration: none; /* Remove underline */
+}
+
+/* Right-aligned link */
+.navbar a.right {
+  float: right; /* Float a link to the right */
+}
+
+/* Change color on hover/mouse-over */
+.navbar a:hover {
+  background-color: #ddd; /* Grey background color */
+  color: black; /* Black text color */
+}
+
+.nav-icon {
+  height: 24px;       /* Adjust to match your navbar's text/bar height */ 
+  width: auto;        /* Keeps the icon's original proportions */
+  vertical-align: middle;
+}
