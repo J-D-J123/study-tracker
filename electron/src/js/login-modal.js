@@ -1,561 +1,371 @@
-
 // ==========================================
 // DOM ELEMENTS
 // ==========================================
 
+const byId = id => document.getElementById(id);
+
 const elements = {
-  loginPopup: document.getElementById('login-popup'),
-  openLoginBtn: document.getElementById('open-login-btn'),
-  closeLoginBtn: document.getElementById('close-login-btn'),
-  showSignupLink: document.getElementById('show-signup-link'),
-  signupForm: document.getElementById('popup-signup-form'),
-  loginForm: document.getElementById('popup-login-form'),
+  loginPopup: byId('login-popup'),
+  openLoginBtn: byId('open-login-btn'),
+  closeLoginBtn: byId('close-login-btn'),
+  showSignupLink: byId('show-signup-link'),
+  signupForm: byId('popup-signup-form'),
+  loginForm: byId('popup-login-form'),
   heroHeader: document.querySelector('.header'),
-  dashboard: document.getElementById('tracker-dashboard'),
-  subjectSelect: document.getElementById('study-subject'),
-  timerDisplay: document.getElementById('timer-display'),
-  startStopBtn: document.getElementById('start-stop-btn'),
-  taskInput: document.getElementById('task-desc-input')
+  dashboard: byId('tracker-dashboard'),
+  subjectSelect: byId('study-subject'),
+  addCourseBtn: byId('add-course-btn'),
+  timerDisplay: byId('timer-display'),
+  startStopBtn: byId('start-stop-btn'),
+  taskInput: byId('task-desc-input')
 };
 
-// ==========================================
-// CONSTANTS
-// ==========================================
-
-const COURSE_PALETTE = [
-  '#2d6a4f',
-  '#b56576',
-  '#d4a373',
-  '#457b9d',
-  '#8a5a44',
-  '#6d597a'
-];
-
+const COURSE_PALETTE = ['#2d6a4f', '#b56576', '#d4a373', '#457b9d', '#8a5a44', '#6d597a'];
 const DAYS_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-const DEFAULT_RECENT_STUDIES = [
-  { subject: 'Database Systems', task: 'ER Diagrams & SQL', minutes: 135, day: 'Mon' },
-  { subject: 'Software Engineering', task: 'Sprint Planning', minutes: 90, day: 'Mon' },
-  { subject: 'Database Systems', task: 'Normalization Lab', minutes: 120, day: 'Tue' },
-  { subject: 'Algorithms', task: 'Dynamic Programming', minutes: 150, day: 'Tue' },
-  { subject: 'Software Engineering', task: 'Electron UI Build', minutes: 110, day: 'Wed' },
-  { subject: 'Algorithms', task: 'Graph Traversal', minutes: 65, day: 'Thu' }
-];
 
 // ==========================================
 // APPLICATION STATE
 // ==========================================
 
-let currentUserKey = null;
-let currentDisplayName = '';
-let currentSessions = [];
-let customCourses = [];
-
+let currentUser = null;     // row from USERS
+let courses = [];           // rows from CATEGORY
+let currentSessions = [];   // last 7 days from ENTRY
+let activeEntryId = null;   // the session being timed
 let stopwatchInterval = null;
-let elapsedSeconds = 0;
+
+// ==========================================
+// DATABASE HELPER
+// ==========================================
+
+async function db(action, args) {
+  try {
+    return await window.api.db(action, args);
+  } catch (error) {
+    alert(error.message.replace(/^Error invoking remote method 'db': (Error: )?/, ''));
+    throw error;
+  }
+}
+
+async function loadData() {
+  courses = await db('list_courses');
+  const rows = await db('get_sessions', { user_id: currentUser.UserID });
+
+  // oldest first, the order the dashboard expects
+  currentSessions = rows.reverse().map(row => {
+    const start = new Date(row.StartTime.replace(' ', 'T'));
+    return {
+      subject: row.Course,
+      task: row.Task,
+      minutes: row.Seconds / 60,
+      day: DAYS_ORDER[(start.getDay() + 6) % 7]
+    };
+  });
+}
 
 // ==========================================
 // UTILITY FUNCTIONS
 // ==========================================
 
-function formatStopwatch(seconds) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainingSeconds = seconds % 60;
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML.replace(/"/g, '&quot;');
+}
 
-  return [hours, minutes, remainingSeconds]
-    .map(value => String(value).padStart(2, '0'))
+const pad = value => String(value).padStart(2, '0');
+
+function formatStopwatch(seconds) {
+  return [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), seconds % 60]
+    .map(pad)
     .join(':');
 }
 
-function formatHoursMins(minutes) {
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
+const formatHoursMins = minutes => formatStopwatch(Math.round(minutes * 60));
 
-  return [
-    String(hours).padStart(2, '0'),
-    String(remainingMinutes).padStart(2, '0'),
-    '00'
-  ].join(':');
-}
-
-function getTodayShortName() {
-  const day = new Date().getDay();
-  return DAYS_ORDER[(day + 6) % 7];
-}
+const sumMinutes = sessions => sessions.reduce((total, s) => total + s.minutes, 0);
 
 function getCourseColorMap() {
-  const courses = [
-    ...new Set([
-      ...currentSessions.map(session => session.subject),
-      ...customCourses
-    ])
-  ];
-
   return Object.fromEntries(
-    courses.map((course, index) => [
-      course,
-      COURSE_PALETTE[index % COURSE_PALETTE.length]
-    ])
+    courses.map((c, index) => [c.Name, COURSE_PALETTE[index % COURSE_PALETTE.length]])
   );
 }
 
 function getCourseTotals() {
-  return currentSessions.reduce((totals, session) => {
-    totals[session.subject] =
-      (totals[session.subject] || 0) + session.minutes;
-
+  return currentSessions.reduce((totals, s) => {
+    totals[s.subject] = (totals[s.subject] || 0) + s.minutes;
     return totals;
   }, {});
 }
 
-function saveSessions() {
-  if (!currentUserKey) return;
-
-  localStorage.setItem(
-    `studies_${currentUserKey}`,
-    JSON.stringify(currentSessions)
-  );
-}
-
 // ==========================================
-// DASHBOARD: COURSE SELECTOR
+// DASHBOARD
 // ==========================================
 
-
-
-function renderCourseSelector(courseColors) {
+function renderCourseSelector(colors) {
   const select = elements.subjectSelect;
-  const previousSelection = select.value;
-
-  const courses = Object.keys(courseColors);
+  const previous = select.value;
 
   select.innerHTML = '';
+  courses.forEach(c => select.add(new Option(c.Name, c.Name)));
+  if (colors[previous]) select.value = previous;
 
-  courses.forEach(course => {
-    const option = document.createElement('option');
+  select.onchange = () => updateCourseBorder(colors);
+  updateCourseBorder(colors);
+}
 
-    option.value = course;
-    option.textContent = course;
-
-    select.appendChild(option);
+function updateCourseBorder(colors) {
+  const color = colors[elements.subjectSelect.value] || COURSE_PALETTE[0];
+  Object.assign(elements.subjectSelect.style, {
+    border: `2px solid ${color}`,
+    color
   });
-
-  if (courses.includes(previousSelection)) {
-    select.value = previousSelection;
-  }
-
-  updateCourseBorder(courseColors);
-
-  select.onchange = () => {
-    updateCourseBorder(courseColors);
-  };
 }
 
-function updateCourseBorder(courseColors) {
-  const selectedCourse = elements.subjectSelect.value;
+function renderSummary(totals) {
+  const totalMinutes = sumMinutes(currentSessions);
 
-  const courseColor =
-    courseColors[selectedCourse] || COURSE_PALETTE[0];
-
-  elements.subjectSelect.style.borderColor = courseColor;
-  elements.subjectSelect.style.color = courseColor;
-  elements.subjectSelect.style.borderWidth = '2px';
-  elements.subjectSelect.style.borderStyle = 'solid';
-}
-
-
-
-// ==========================================
-// DASHBOARD: SUMMARY
-// ==========================================
-
-function renderSummary(courseTotals) {
-  const totalMinutes = currentSessions.reduce(
-    (total, session) => total + session.minutes,
-    0
-  );
-
-  const topCourse = Object.entries(courseTotals)
-    .sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
-
-  // Update welcome heading only if it exists
-  const welcomeUser = document.getElementById('welcome-user');
-
-  if (welcomeUser) {
-    welcomeUser.textContent = `${currentDisplayName}'s Dashboard`;
-  }
-
-  document.getElementById('summary-total-time').textContent =
-    formatHoursMins(totalMinutes);
-
-  document.getElementById('summary-top-course').textContent =
-    topCourse;
-
-  document.getElementById('summary-session-count').textContent =
-    currentSessions.length;
+  byId('summary-total-time').textContent = formatHoursMins(totalMinutes);
+  byId('summary-top-course').textContent =
+    Object.entries(totals).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+  byId('summary-session-count').textContent = currentSessions.length;
 
   return totalMinutes;
 }
 
-// ==========================================
-// DASHBOARD: WEEKLY CHART
-// ==========================================
-
-function renderWeeklyChart(courseColors, animate = true) {
-  const container = document.getElementById('weekly-bars');
-
-  const dailyTotals = DAYS_ORDER.map(day => ({
+function renderWeeklyChart(colors, animate) {
+  const days = DAYS_ORDER.map(day => ({
     day,
-    sessions: currentSessions.filter(session => session.day === day)
+    sessions: currentSessions.filter(s => s.day === day)
   }));
+  const max = Math.max(...days.map(d => sumMinutes(d.sessions)), 60);
 
-  const maxMinutes = Math.max(
-    ...dailyTotals.map(({ sessions }) =>
-      sessions.reduce((total, session) => total + session.minutes, 0)
-    ),
-    60
-  );
-
-  container.innerHTML = dailyTotals.map(({ day, sessions }) => {
-    const dayTotal = sessions.reduce(
-      (total, session) => total + session.minutes,
-      0
-    );
-
-    const segments = sessions.map(session => {
-      const height = Math.max(
-        4,
-        Math.round((session.minutes / maxMinutes) * 155)
-      );
-
+  byId('weekly-bars').innerHTML = days.map(({ day, sessions }) => {
+    const segments = sessions.map(s => {
+      const height = Math.max(4, Math.round((s.minutes / max) * 155));
       return `
-        <div
-          class="bar-segment"
-          data-target-height="${height}px"
-          style="
-            height: ${animate ? '0px' : `${height}px`};
-            background: ${courseColors[session.subject]};
-          "
-          title="${session.subject} (${session.task}): ${session.minutes}m"
-        ></div>
-      `;
+        <div class="bar-segment" data-target-height="${height}px"
+          style="height: ${animate ? 0 : height}px; background: ${colors[s.subject]};"
+          title="${escapeHtml(`${s.subject} (${s.task}): ${s.minutes}m`)}"></div>`;
     }).join('');
 
     return `
       <div class="day-col">
-        <span class="bar-total-label">${formatHoursMins(dayTotal)}</span>
+        <span class="bar-total-label">${formatHoursMins(sumMinutes(sessions))}</span>
         <div class="bar-stack">${segments}</div>
         <span class="day-label">${day}</span>
-      </div>
-    `;
+      </div>`;
   }).join('');
 }
 
-// ==========================================
-// DASHBOARD: COURSE BREAKDOWN
-// ==========================================
-
-function renderCourseBreakdown(courseTotals, totalMinutes, courseColors, animate = true) {
-  const container = document.getElementById('course-breakdown-list');
-
-  container.innerHTML = Object.entries(courseTotals)
+function renderCourseBreakdown(totals, totalMinutes, colors, animate) {
+  byId('course-breakdown-list').innerHTML = Object.entries(totals)
     .sort((a, b) => b[1] - a[1])
     .map(([course, minutes]) => {
-      const percentage = totalMinutes
-        ? ((minutes / totalMinutes) * 100).toFixed(1)
-        : '0.0';
-
+      const percent = ((minutes / totalMinutes) * 100).toFixed(1);
       return `
         <div class="breakdown-row">
           <div class="course-tag">
-            <span
-              class="course-dot"
-              style="background: ${courseColors[course]}"
-            ></span>
-            <span>${course}</span>
+            <span class="course-dot" style="background: ${colors[course]}"></span>
+            <span>${escapeHtml(course)}</span>
           </div>
-
-          <span style="font-family: monospace">
-            ${formatHoursMins(minutes)}
-          </span>
-
+          <span style="font-family: monospace">${formatHoursMins(minutes)}</span>
           <div class="progress-track">
-            <div
-              class="progress-fill"
-              data-target-width="${percentage}%"
-              style="
-                width: ${animate ? '0%' : `${percentage}%`};
-                background: ${courseColors[course]};
-              "
-            ></div>
+            <div class="progress-fill" data-target-width="${percent}%"
+              style="width: ${animate ? 0 : percent}%; background: ${colors[course]};"></div>
           </div>
-
-          <span style="text-align: right; color: #666">
-            ${percentage}%
-          </span>
-        </div>
-      `;
-    })
-    .join('');
+          <span style="text-align: right; color: #666">${percent}%</span>
+        </div>`;
+    }).join('');
 }
 
-// ==========================================
-// DASHBOARD: RECENT ACTIVITIES
-// ==========================================
-
-function renderRecentSessions(courseColors) {
-  const container = document.getElementById('recent-sessions-list');
-
-  container.innerHTML = [...currentSessions]
+function renderRecentSessions(colors) {
+  byId('recent-sessions-list').innerHTML = [...currentSessions]
     .reverse()
-    .map(session => `
+    .map(s => `
       <li class="activity-item">
         <div>
-          <div class="activity-title">
-            ${session.task || session.subject}
-          </div>
-
+          <div class="activity-title">${escapeHtml(s.task)}</div>
           <div class="activity-course">
-            <span
-              class="course-dot"
-              style="background: ${courseColors[session.subject]}"
-            ></span>
-
-            <span>${session.subject} &bull; ${session.day}</span>
+            <span class="course-dot" style="background: ${colors[s.subject]}"></span>
+            <span>${escapeHtml(s.subject)} &bull; ${s.day}</span>
           </div>
         </div>
-
-        <span class="activity-duration">
-          ${formatHoursMins(session.minutes)}
-        </span>
-      </li>
-    `)
+        <span class="activity-duration">${formatHoursMins(s.minutes)}</span>
+      </li>`)
     .join('');
 }
-
-// ==========================================
-// DASHBOARD: ANIMATIONS
-// ==========================================
 
 function animateDashboardBars() {
   requestAnimationFrame(() => {
-    document.querySelectorAll('.bar-segment').forEach((bar, index) => {
-      bar.style.transitionDelay = `${index * 40}ms`;
+    document.querySelectorAll('.bar-segment').forEach((bar, i) => {
+      bar.style.transitionDelay = `${i * 40}ms`;
       bar.style.height = bar.dataset.targetHeight;
     });
-
-    document.querySelectorAll('.progress-fill').forEach((fill, index) => {
-      fill.style.transitionDelay = `${index * 60}ms`;
+    document.querySelectorAll('.progress-fill').forEach((fill, i) => {
+      fill.style.transitionDelay = `${i * 60}ms`;
       fill.style.width = fill.dataset.targetWidth;
     });
   });
 }
 
-// ==========================================
-// MAIN DASHBOARD RENDERER
-// ==========================================
-
 function renderDashboard(animate = true) {
-  const courseColors = getCourseColorMap();
-  const courseTotals = getCourseTotals();
+  const colors = getCourseColorMap();
+  const totals = getCourseTotals();
 
-  renderCourseSelector(courseColors);
-
-  const totalMinutes = renderSummary(courseTotals);
-
-  renderWeeklyChart(courseColors, animate);
-
-  renderCourseBreakdown(
-    courseTotals,
-    totalMinutes,
-    courseColors,
-    animate
-  );
-
-  renderRecentSessions(courseColors);
+  renderCourseSelector(colors);
+  const totalMinutes = renderSummary(totals);
+  renderWeeklyChart(colors, animate);
+  renderCourseBreakdown(totals, totalMinutes, colors, animate);
+  renderRecentSessions(colors);
 
   elements.heroHeader.style.display = 'none';
   elements.dashboard.style.display = 'block';
 
-  if (animate) {
-    animateDashboardBars();
-  }
+  if (animate) animateDashboardBars();
 }
 
 // ==========================================
 // STOPWATCH
 // ==========================================
 
-function resetStopwatch() {
-  clearInterval(stopwatchInterval);
+async function startSession() {
+  const course = courses.find(c => c.Name === elements.subjectSelect.value);
+  if (!course) {
+    alert('Add a course first.');
+    return;
+  }
 
-  stopwatchInterval = null;
-  elapsedSeconds = 0;
+  activeEntryId = await db('start_session', {
+    user_id: currentUser.UserID,
+    category_id: course.CategoryID,
+    task: elements.taskInput.value.trim() || `${course.Name} Study`
+  });
 
-  elements.startStopBtn.textContent = 'START';
-  elements.startStopBtn.classList.remove('is-running');
-  elements.timerDisplay.textContent = '00:00:00';
-}
-
-function startStopwatch() {
+  const startedAt = Date.now();
   stopwatchInterval = setInterval(() => {
-    elapsedSeconds++;
     elements.timerDisplay.textContent =
-      formatStopwatch(elapsedSeconds);
+      formatStopwatch(Math.floor((Date.now() - startedAt) / 1000));
   }, 1000);
 
   elements.startStopBtn.textContent = 'STOP';
   elements.startStopBtn.classList.add('is-running');
 }
 
-function logStudySession() {
-  const subject = elements.subjectSelect.value;
-  const task = elements.taskInput.value.trim();
+async function stopSession() {
+  await db('stop_session', {
+  user_id: currentUser.UserID,
+  entry_id: activeEntryId,
+  task: elements.taskInput.value
+});
 
-  const minutes = Math.max(
-    1,
-    Math.round(elapsedSeconds / 60)
-  );
+  clearInterval(stopwatchInterval);
+  activeEntryId = null;
 
-  currentSessions.push({
-    subject,
-    task: task || `${subject} Study`,
-    minutes,
-    day: getTodayShortName()
-  });
-
-  saveSessions();
-  resetStopwatch();
+  elements.startStopBtn.textContent = 'START';
+  elements.startStopBtn.classList.remove('is-running');
+  elements.timerDisplay.textContent = '00:00:00';
   elements.taskInput.value = '';
-
-  renderDashboard(true);
 }
 
-elements.startStopBtn.addEventListener('click', () => {
-  if (!stopwatchInterval) {
-    startStopwatch();
-  } else {
-    clearInterval(stopwatchInterval);
-    stopwatchInterval = null;
-
-    logStudySession();
+elements.startStopBtn.addEventListener('click', async () => {
+  elements.startStopBtn.disabled = true;   // blocks double clicks
+  try {
+    if (activeEntryId) {
+      await stopSession();
+      await loadData();
+      renderDashboard(true);
+    } else {
+      await startSession();
+    }
+  } finally {
+    elements.startStopBtn.disabled = false;
   }
 });
 
 // ==========================================
 // ADD NEW COURSE
+// Electron has no prompt(), so show a text box instead
 // ==========================================
 
-document.getElementById('add-course-btn').addEventListener('click', () => {
-  const course = prompt('Enter new course or class name:')?.trim();
+elements.addCourseBtn.addEventListener('click', () => {
+  if (byId('new-course-input')) return;
 
-  if (!course) return;
+  const input = document.createElement('input');
+  input.id = 'new-course-input';
+  input.placeholder = 'Course name, then Enter';
+  input.maxLength = 50;
+  elements.addCourseBtn.before(input);
+  input.focus();
 
-  if (!customCourses.includes(course)) {
-    customCourses.push(course);
-  }
+  input.addEventListener('keydown', async event => {
+    if (event.key === 'Escape') input.remove();
+    const name = input.value.trim();
+    if (event.key !== 'Enter' || !name) return;
 
-  renderDashboard(false);
+    input.remove();
+    await db('add_course', { name });
+    await loadData();
+    renderDashboard(false);
 
-  elements.subjectSelect.value = course;
-  elements.subjectSelect.dispatchEvent(new Event('change'));
+    elements.subjectSelect.value = name;
+    elements.subjectSelect.onchange();
+  });
 });
 
 // ==========================================
-// USER LOGIN / LOGOUT
+// LOGIN AND SIGNUP
 // ==========================================
 
-function showStudyDashboard(userKey, displayName) {
-  currentUserKey = userKey;
-  currentDisplayName = displayName;
+async function showStudyDashboard(user) {
+  if (activeEntryId) await stopSession();   // save the previous user's timer
 
-  resetStopwatch();
+  currentUser = user;
+  elements.openLoginBtn.textContent = user.Fname;
+  elements.loginPopup.style.display = 'none';
 
-  const savedSessions = JSON.parse(
-    localStorage.getItem(`studies_${userKey}`) || 'null'
-  );
-
-  currentSessions = Array.isArray(savedSessions) && savedSessions.length
-    ? savedSessions
-    : [...DEFAULT_RECENT_STUDIES];
-
+  await loadData();
   renderDashboard(true);
 }
 
-// ==========================================
-// LOGIN MODAL
-// ==========================================
-
-function openLoginModal(event) {
+elements.openLoginBtn.addEventListener('click', event => {
   event.preventDefault();
   elements.loginPopup.style.display = 'flex';
-}
+});
 
-function closeLoginModal() {
+elements.closeLoginBtn.addEventListener('click', () => {
   elements.loginPopup.style.display = 'none';
-}
-
-elements.openLoginBtn.addEventListener('click', openLoginModal);
-
-elements.closeLoginBtn?.addEventListener('click', closeLoginModal);
+});
 
 elements.loginPopup.addEventListener('click', event => {
   if (event.target === elements.loginPopup) {
-    closeLoginModal();
+    elements.loginPopup.style.display = 'none';
   }
 });
-
-// ==========================================
-// SIGNUP FORM TOGGLE
-// ==========================================
 
 elements.showSignupLink.addEventListener('click', event => {
   event.preventDefault();
 
   const isHidden = elements.signupForm.style.display === 'none';
-
   elements.signupForm.style.display = isHidden ? 'flex' : 'none';
-
-  elements.showSignupLink.textContent = isHidden
-    ? 'Hide registration'
-    : 'Create an account';
+  elements.showSignupLink.textContent = isHidden ? 'Hide registration' : 'Create an account';
 });
 
-// ==========================================
-// LOGIN FORM SUBMISSION
-// ==========================================
-
-elements.loginForm.addEventListener('submit', event => {
+elements.loginForm.addEventListener('submit', async event => {
   event.preventDefault();
 
-  const email = document.getElementById('popup-email').value.trim();
-
-  if (!email) return;
-
-  const username = email.split('@')[0];
-  elements.openLoginBtn.textContent = username;
-
-  closeLoginModal();
-
-  showStudyDashboard(email, email.split('@')[0]);
+  const user = await db('login', { email: byId('popup-email').value.trim() });
+  await showStudyDashboard(user);
 });
 
-// ==========================================
-// SIGNUP FORM SUBMISSION
-// ==========================================
-
-elements.signupForm.addEventListener('submit', event => {
+elements.signupForm.addEventListener('submit', async event => {
   event.preventDefault();
 
-  const firstName = document.getElementById('signup-fname').value.trim();
-  const email = document.getElementById('signup-email').value.trim();
-
-  if (!firstName || !email) return;
-
-  elements.openLoginBtn.textContent = firstName;
-
-  closeLoginModal();
-
-  showStudyDashboard(email, firstName);
+  const user = await db('signup', {
+    fname: byId('signup-fname').value,
+    lname: byId('signup-lname').value,
+    email: byId('signup-email').value,
+    birthdate: byId('signup-bday').value,
+    phones: byId('signup-phones').value
+  });
+  await showStudyDashboard(user);
 });

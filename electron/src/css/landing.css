@@ -1,0 +1,121 @@
+/* Logged-out screen only. login-modal.js hides .header after login. */
+
+.header.landing {
+  box-sizing: border-box;
+  min-height: calc(100vh - 60px);
+  padding: 48px 8vw;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: 56px 48px;
+  text-align: left;
+  background: #344e41;
+  color: #dad7cd;
+}
+
+.header.landing h1 {
+  margin: 0 0 16px;
+  max-width: 11ch;
+  font: normal clamp(40px, 6vw, 68px)/1.08 Georgia, 'Times New Roman', serif;
+}
+
+.landing p {
+  max-width: 42ch;
+  margin: 0 0 28px;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.landing-start {
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 6px;
+  background: #dad7cd;
+  color: #344e41;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.landing-start:hover { background: #ffffff; }
+.landing-start:focus-visible { outline: 3px solid #a3b18a; outline-offset: 3px; }
+
+/* HOURGLASS */
+
+.glass {
+  width: 180px;
+  border-block: 10px solid #a3b18a;
+  border-radius: 6px;
+  padding: 0 14px;
+}
+
+.bulb {
+  position: relative;
+  height: 135px;
+  background: #3a5a40;
+  clip-path: polygon(0 0, 100% 0, 52% 100%, 48% 100%);
+}
+
+.bulb + .bulb {
+  clip-path: polygon(48% 0, 52% 0, 100% 100%, 0 100%);
+}
+
+.bulb::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 80%;
+  background: #dad7cd;
+  animation: drain 30s linear infinite;
+}
+
+.bulb + .bulb::after {
+  height: 8%;
+  animation-name: fill;
+}
+
+@keyframes drain { to { height: 0; } }
+@keyframes fill { to { height: 65%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bulb::after { animation: none; }
+}
+
+/* HOW IT WORKS */
+
+.landing-steps {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  margin: 0;
+  padding: 24px 0 0 18px;
+  border-top: 1px solid #588157;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .header.landing { grid-template-columns: 1fr; }
+  .glass { display: none; }
+  .landing-steps { grid-template-columns: 1fr; gap: 12px; }
+}
+
+/* lock scrolling on the logged-out screen only */
+body:has(.landing:not([style*="none"])) {
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.header.landing {
+  flex: 1;
+  min-height: 0;
+  padding-block: 24px;
+  gap: 24px 48px;
+}
+
+@media (max-width: 700px) {
+  #hourglass-3d { display: none; }
+}

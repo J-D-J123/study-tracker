@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="../css/index.css">
   <link rel="stylesheet" href="../css/login-model.css">
   <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/landing.css">
 </head>
 
 <body>
@@ -47,15 +48,24 @@
        HERO HEADER
   ====================================== -->
 
-  <header class="header">
+<header class="header landing">
+  <div>
+    <h1>Hour Glass.</h1>
+    <p>Hour Glass times your study sessions and shows your week by course.</p>
+    <button type="button" class="landing-start"
+      onclick="document.getElementById('open-login-btn').click()">
+      Get started
+    </button>
+  </div>
 
-    <h1>Hour Glass</h1>
+  <div id="hourglass-3d" aria-hidden="true"></div>
 
-    <p>
-      A tool to track time spent doing certain tasks.
-    </p>
-
-  </header>
+  <ol class="landing-steps">
+    <li>Add the courses you're taking.</li>
+    <li>Press start when you sit down, and stop when you're done.</li>
+    <li>Check your week to see which course got your time.</li>
+  </ol>
+</header>
 
 
   <!-- =====================================
@@ -442,6 +452,9 @@
   ====================================== -->
 
   <script src="../js/login-modal.js"></script>
+
+  <script src="../../node_modules/three/build/three.min.js"></script>
+  <script src="../js/hourglass.js"></script>
 
 </body>
 
