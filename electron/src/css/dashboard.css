@@ -1,0 +1,467 @@
+.dashboard-wrapper {
+  max-width: 1150px;
+  margin: 24px auto;
+  padding: 0 20px 40px;
+  color: #222;
+}
+
+.dash-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.dash-title {
+  margin: 0;
+  font-size: 24px;
+  color: #2d4a36;
+}
+
+.dash-subtitle {
+  font-size: 13px;
+  color: #5c635e;
+}
+
+/* Timer Controls */
+.timer-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #d4d1c7;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.timer-select {
+  padding: 7px 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  background: #f9f8f4;
+  font-weight: 600;
+  color: #2d4a36;
+}
+
+.timer-clock {
+  font-family: monospace;
+  font-size: 20px;
+  font-weight: bold;
+  min-width: 72px;
+  text-align: center;
+  color: #2d4a36;
+}
+
+.btn-dash-primary {
+  background: #2d4a36;
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-dash-primary:hover {
+  background: #213828;
+}
+
+.btn-dash-secondary {
+  background: #e6e4dc;
+  color: #2d4a36;
+  border: 1px solid #c9c6bc;
+  padding: 8px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Clockify 2-Column Layout */
+.dash-grid {
+  display: grid;
+  grid-template-columns: 2.2fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 850px) {
+  .dash-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dash-main-card,
+.dash-side-card {
+  background: #ffffff;
+  border: 1px solid #d8d5cc;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+/* Top Summary Strip */
+.summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #f4f3ee;
+  border-bottom: 1px solid #e0ddd3;
+  padding: 16px 20px;
+}
+
+.summary-label {
+  display: block;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.summary-value {
+  font-size: 20px;
+  color: #2d4a36;
+}
+
+/* Stacked Bar Chart */
+.chart-area {
+  padding: 24px 20px 14px;
+  border-bottom: 1px solid #eceae2;
+}
+
+.bars-container {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 12px;
+  align-items: end;
+  height: 220px;
+  padding-top: 24px;
+}
+
+.day-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.bar-total-label {
+  font-size: 11px;
+  color: #555;
+  margin-bottom: 6px;
+  font-family: monospace;
+}
+
+.bar-stack {
+  width: 72%;
+  max-width: 54px;
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  background: #f0efe9;
+}
+
+/* Smooth grow-up animation on bars */
+.bar-segment {
+  width: 100%;
+  height: 0;
+  transition: height 0.75s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.bar-segment:hover {
+  filter: brightness(1.08);
+}
+
+.day-label {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #666;
+}
+
+/* Course Breakdown List */
+.breakdown-section {
+  padding: 18px 20px;
+}
+
+.section-heading {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #2d4a36;
+}
+
+.breakdown-row {
+  display: grid;
+  grid-template-columns: 1.5fr 70px 2fr 55px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.course-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.course-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.progress-track {
+  height: 10px;
+  background: #efede6;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 5px;
+  transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Right Sidebar Activity List */
+.side-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  background: #f4f3ee;
+  border-bottom: 1px solid #e0ddd3;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2d4a36;
+}
+
+.side-badge {
+  font-size: 11px;
+  background: #e6e4dc;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.activity-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f0eee6;
+  transition: background 0.15s ease;
+}
+
+.activity-item:hover {
+  background: #faf9f5;
+}
+
+.activity-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #222;
+}
+
+.activity-course {
+  font-size: 12px;
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #555;
+}
+
+.activity-duration {
+  font-family: monospace;
+  font-size: 13px;
+  color: #2d4a36;
+  font-weight: 600;
+}
+
+/* Clockify Live Start/Stop Tracker Strip */
+.clockify-tracker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #d4d1c7;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.tracker-task-input {
+  flex: 1;
+  min-width: 200px;
+  border: 1px solid transparent;
+  background: #f9f8f4;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #222;
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.tracker-task-input:focus {
+  background: #ffffff;
+  border-color: #2d4a36;
+}
+
+/* .tracker-course-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f4f3ee;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #e0ddd3;
+}
+
+.tracker-course-select {
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  color: #2d4a36;
+  cursor: pointer;
+  outline: none;
+}
+
+.btn-add-course {
+  background: #e6e4dc;
+  color: #2d4a36;
+  border: 1px solid #c9c6bc;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+} */
+
+
+.tracker-course-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 5;
+}
+
+.tracker-course-select {
+  display: block;
+  min-width: 160px;
+  padding: 10px 14px;
+  cursor: pointer;
+  pointer-events: auto;
+  position: relative;
+  z-index: 6;
+}
+
+.tracker-course-select option {
+  cursor: pointer;
+}
+
+.btn-add-course {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+
+.btn-add-course:hover {
+  background: #dad7cd;
+}
+
+.tracker-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.tracker-live-clock {
+  font-family: monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: #2d4a36;
+  min-width: 95px;
+  text-align: right;
+}
+
+.btn-clockify-start {
+  background: #2d4a36;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 10px 22px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.1s ease;
+}
+
+.btn-clockify-start:hover {
+  background: #213828;
+}
+
+.btn-clockify-start.is-running {
+  background: #b83b3b;
+}
+
+.btn-clockify-start.is-running:hover {
+  background: #992e2e;
+}
+
+
+/* =====================================
+   COLORED COURSE SELECTOR
+===================================== */
+
+.tracker-course-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tracker-course-select {
+  min-width: 180px;
+  padding: 10px 14px;
+
+  border: 2px solid #2d6a4f;
+  border-radius: 9px;
+
+  background-color: #fff;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  outline: none;
+
+  transition:
+    border-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.tracker-course-select:focus {
+  box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.12);
+}
+
+.tracker-course-select option {
+  color: #333;
+  background-color: #fff;
+}

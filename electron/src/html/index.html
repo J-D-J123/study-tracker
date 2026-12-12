@@ -1,63 +1,448 @@
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Study Tracker</title>
+
+  <title>Hour Glass</title>
+
   <link rel="stylesheet" href="../css/index.css">
   <link rel="stylesheet" href="../css/login-model.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
 </head>
+
 <body>
 
-  <!-- Top Navigation Bar -->
-  <div class="navbar">
-    <a href="index.html" class="active">Home</a>
+  <!-- =====================================
+       NAVIGATION BAR
+  ====================================== -->
+
+  <nav class="navbar">
+
+    <!-- Hourglass Logo on the Left -->
+    <a href="index.html" class="logo-link">
+      <img
+        src="../../icons/hour-glass-no-bg.png"
+        alt="Hour Glass - Home"
+        class="nav-icon"
+      >
+    </a>
+
+    <!-- Navigation Links -->
     <a href="about.html">About</a>
     <a href="demo.html">Demo</a>
-    <a href="#" id="open-login-btn" class="right">Log In</a>
-    <a href="#" class="right">
-      <img src="../../icons/clock-no-background.png" alt="Study Tracker Icon" class="nav-icon">
+
+    <!-- Login on the Right -->
+    <a href="#" id="open-login-btn" class="right">
+      Log In
     </a>
-  </div>
 
-  <!-- Header -->
-  <div class="header">
-    <h1>Study Tracker</h1>
-    <p>A tool to track time spent doing certain tasks.</p>
-  </div>
+  </nav>
 
-  <!-- Login Popup Modal -->
-<div id="login-popup" class="modal-backdrop">
-  <div class="modal-box" style="position: relative;">
-    <button type="button" id="close-login-btn" class="modal-close">&times;</button>
-    <img src="../../icons/clock-no-background.png" alt="Clock Icon" class="modal-icon">
-    <h2>Log in to see your data</h2>
-    <p class="modal-subtext">Enter your registered email to load your study sessions, categories, and goals.</p>
 
-    <form id="popup-login-form">
-      <label for="popup-email">Email</label>
-      <input type="email" id="popup-email" maxlength="50" placeholder="joey@example.com" required>
-      <button type="submit" class="btn-submit">Log In</button>
-    </form>
 
-    <div class="modal-footer">
-      <span>New here?</span>
-      <a href="#" id="show-signup-link">Create an account</a>
-    </div>
+  <!-- =====================================
+       HERO HEADER
+  ====================================== -->
 
-      <!-- Hidden Sign-Up Fields -->
-      <form id="popup-signup-form" style="display: none; margin-top: 12px;">
-        <input type="text" id="signup-fname" maxlength="20" placeholder="First Name" required>
-        <input type="text" id="signup-lname" maxlength="20" placeholder="Last Name" required>
-        <input type="email" id="signup-email" maxlength="50" placeholder="Email" required>
-        <label for="signup-bday" style="font-size: 12px;">Birthdate</label>
-        <input type="date" id="signup-bday" required>
-        <input type="text" id="signup-phones" placeholder="Phone(s), comma-separated (optional)">
-        <button type="submit" class="btn-submit">Register &amp; Load Data</button>
+  <header class="header">
+
+    <h1>Hour Glass</h1>
+
+    <p>
+      A tool to track time spent doing certain tasks.
+    </p>
+
+  </header>
+
+
+  <!-- =====================================
+       MAIN STUDY DASHBOARD
+  ====================================== -->
+
+  <main
+    id="tracker-dashboard"
+    class="dashboard-wrapper"
+    style="display: none;"
+  >
+
+    <!-- DASHBOARD HEADER -->
+<!-- 
+    <div class="dash-topbar">
+
+      <div>
+
+        <h2 id="welcome-user" class="dash-title">
+          Dashboard
+        </h2>
+
+        <span class="dash-subtitle">
+          Track live sessions or review your weekly progress
+        </span>
+
+      </div>
+
+    </div> -->
+
+
+    <!-- =====================================
+         LIVE Hour Glass
+    ====================================== -->
+
+    <section class="clockify-tracker-bar">
+
+      <!-- TASK DESCRIPTION -->
+
+      <input
+        type="text"
+        id="task-desc-input"
+        class="tracker-task-input"
+        placeholder="What are you studying?"
+        maxlength="60"
+      >
+
+
+      <!-- COURSE SELECTOR -->
+
+
+      <div class="tracker-course-picker">
+
+        <select
+          id="study-subject"
+          class="tracker-course-select"
+          aria-label="Select a course to study"
+        ></select>
+
+        <button
+          type="button"
+          id="add-course-btn"
+          class="btn-add-course"
+          title="Add a new course"
+        >
+          + Course
+        </button>
+
+      </div>
+
+
+
+      <!-- TIMER CONTROLS -->
+
+      <div class="tracker-controls">
+
+        <div
+          id="timer-display"
+          class="tracker-live-clock"
+        >
+          00:00:00
+        </div>
+
+        <button
+          type="button"
+          id="start-stop-btn"
+          class="btn-clockify-start"
+        >
+          START
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- =====================================
+         DASHBOARD ANALYTICS GRID
+    ====================================== -->
+
+    <section class="dash-grid">
+
+
+      <!-- LEFT: MAIN ANALYTICS PANEL -->
+
+      <div class="dash-main-card">
+
+
+        <!-- SUMMARY STRIP -->
+
+        <div class="summary-strip">
+
+          <div class="summary-item">
+
+            <span class="summary-label">
+              Total time
+            </span>
+
+            <strong
+              id="summary-total-time"
+              class="summary-value"
+            >
+              00:00:00
+            </strong>
+
+          </div>
+
+
+          <div class="summary-item">
+
+            <span class="summary-label">
+              Top Course
+            </span>
+
+            <strong
+              id="summary-top-course"
+              class="summary-value"
+            >
+              —
+            </strong>
+
+          </div>
+
+
+          <div class="summary-item">
+
+            <span class="summary-label">
+              Recent Sessions
+            </span>
+
+            <strong
+              id="summary-session-count"
+              class="summary-value"
+            >
+              0
+            </strong>
+
+          </div>
+
+        </div>
+
+
+        <!-- WEEKLY STUDY CHART -->
+
+        <div class="chart-area">
+
+          <div
+            id="weekly-bars"
+            class="bars-container"
+          ></div>
+
+        </div>
+
+
+        <!-- COURSE BREAKDOWN -->
+
+        <div class="breakdown-section">
+
+          <h4 class="section-heading">
+            Course Breakdown
+          </h4>
+
+          <div
+            id="course-breakdown-list"
+            class="breakdown-list"
+          ></div>
+
+        </div>
+
+      </div>
+
+
+      <!-- =====================================
+           RIGHT: RECENT ACTIVITIES
+      ====================================== -->
+
+      <aside class="dash-side-card">
+
+        <div class="side-header">
+
+          <span>
+            Most tracked activities
+          </span>
+
+          <span class="side-badge">
+            Recent
+          </span>
+
+        </div>
+
+        <ul
+          id="recent-sessions-list"
+          class="activity-list"
+        ></ul>
+
+      </aside>
+
+    </section>
+
+  </main>
+
+
+  <!-- =====================================
+       LOGIN MODAL
+  ====================================== -->
+
+  <div
+    id="login-popup"
+    class="modal-backdrop"
+  >
+
+    <div
+      class="modal-box"
+      style="position: relative;"
+    >
+
+      <!-- CLOSE BUTTON -->
+
+      <button
+        type="button"
+        id="close-login-btn"
+        class="modal-close"
+        aria-label="Close login"
+      >
+        &times;
+      </button>
+
+
+      <!-- MODAL ICON -->
+
+      <img
+        src="../../icons/hour-glass-no-bg.png"
+        alt="Clock Icon"
+        class="modal-icon"
+      >
+
+
+      <!-- MODAL HEADING -->
+
+      <h2>
+        Log in to see your data
+      </h2>
+
+      <p class="modal-subtext">
+        Enter your registered email to load your study sessions,
+        categories, and goals.
+      </p>
+
+
+      <!-- =====================================
+           LOGIN FORM
+      ====================================== -->
+
+      <form id="popup-login-form">
+
+        <label for="popup-email">
+          Email
+        </label>
+
+        <input
+          type="email"
+          id="popup-email"
+          maxlength="50"
+          placeholder="joey@example.com"
+          required
+        >
+
+        <button
+          type="submit"
+          class="btn-submit"
+        >
+          Log In
+        </button>
+
       </form>
+
+
+      <!-- SIGNUP LINK -->
+
+      <div class="modal-footer">
+
+        <span>
+          New here?
+        </span>
+
+        <a
+          href="#"
+          id="show-signup-link"
+        >
+          Create an account
+        </a>
+
+      </div>
+
+
+      <!-- =====================================
+           SIGNUP FORM
+      ====================================== -->
+
+      <form
+        id="popup-signup-form"
+        style="display: none; margin-top: 12px;"
+      >
+
+        <input
+          type="text"
+          id="signup-fname"
+          maxlength="20"
+          placeholder="First Name"
+          required
+        >
+
+        <input
+          type="text"
+          id="signup-lname"
+          maxlength="20"
+          placeholder="Last Name"
+          required
+        >
+
+        <input
+          type="email"
+          id="signup-email"
+          maxlength="50"
+          placeholder="Email"
+          required
+        >
+
+        <label
+          for="signup-bday"
+          style="font-size: 12px;"
+        >
+          Birthdate
+        </label>
+
+        <input
+          type="date"
+          id="signup-bday"
+          required
+        >
+
+        <input
+          type="text"
+          id="signup-phones"
+          placeholder="Phone(s), comma-separated (optional)"
+        >
+
+        <button
+          type="submit"
+          class="btn-submit"
+        >
+          Register &amp; Load Data
+        </button>
+
+      </form>
+
     </div>
+
   </div>
+
+
+  <!-- =====================================
+       JAVASCRIPT
+  ====================================== -->
 
   <script src="../js/login-modal.js"></script>
+
 </body>
+
 </html>

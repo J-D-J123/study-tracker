@@ -22,6 +22,17 @@
 */
 
 
+/* Hide scrollbar but keep scrolling */
+
+html {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* Internet Explorer */
+}
+
+html::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Edge */
+}
+
 /* Remove default white border around the window and set Dust Grey background */
 html, body {
   margin: 0;
@@ -75,4 +86,32 @@ html, body {
   height: 24px;       /* Adjust to match your navbar's text/bar height */ 
   width: auto;        /* Keeps the icon's original proportions */
   vertical-align: middle;
+}
+
+/* NAVIGATION BAR */
+
+.navbar {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+
+/* HOURGLASS LOGO */
+
+.logo-link {
+  display: flex;
+  align-items: center;
+  margin-right: 10px;
+}
+
+.nav-icon {
+  width: 35px;
+  height: 35px;
+  object-fit: contain;
+}
+
+/* LOGIN STAYS ON THE RIGHT */
+
+.navbar .right {
+  margin-left: auto;
 }

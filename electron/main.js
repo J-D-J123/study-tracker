@@ -5,7 +5,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1100,
     height: 750,
-    icon: path.join(__dirname, 'icons/clock-no-background.png'),
+    icon: path.join(__dirname, 'icons/hourglass-tile-dark.png'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false
