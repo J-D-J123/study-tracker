@@ -37,6 +37,18 @@
   const formData = form => Object.fromEntries(new FormData(form));
 
   async function show(render) {
+    const activeLink = new Map([
+      [goalsPage, goalsLink],
+      [friendsPage, friendsLink],
+      [historyPage, historyLink],
+      [coursesPage, coursesLink],
+      [profilePage, elements.openLoginBtn],
+      [null, document.querySelector('.logo-link')]
+    ]).get(render);
+    document.querySelectorAll('.navbar a').forEach(link => {
+      if (link === activeLink) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
     view.style.display = render ? 'block' : 'none';
     elements.dashboard.style.display = render ? 'none' : 'block';
     if (render) await render();
@@ -140,48 +152,36 @@
 
   async function friendsPage() {
     view.innerHTML = `<div class="card leaderboard-card">
-      <div class="leaderboard-header">
-        <h2>Leaderboard</h2>
-        <div class="leaderboard-periods" role="group" aria-label="Ranking period">
-          <button type="button" data-period="weekly" aria-pressed="true">This week</button>
-          <button type="button" data-period="all_time" aria-pressed="false">All time</button>
-        </div>
-      </div>
+      <h2 id="leaderboard-title">Leaderboard, this week</h2>
       <div id="leaderboard-results" aria-live="polite"></div>
     </div>`;
     const results = view.querySelector('#leaderboard-results');
-    const buttons = [...view.querySelectorAll('[data-period]')];
-    let request = 0, period = 'weekly', lastSynced, checking = false;
+    const period = 'weekly';
+    let request = 0, lastSynced, checking = false;
     async function refresh(background = false) {
       const version = ++request;
       if (!background) results.innerHTML = '<p class="leaderboard-message" role="status">Loading rankings…</p>';
       try {
-        const [rows, state, rank] = await Promise.all([
+        const [rows, state] = await Promise.all([
           leaderboardCall('get_leaderboard', { period }),
-          leaderboardCall('get_leaderboard_status'),
-          leaderboardCall('get_user_rank', { period })
+          leaderboardCall('get_leaderboard_status')
         ]);
         if (version !== request || !results.isConnected) return;
         lastSynced = state.LastSyncedAt;
-        const mine = rank ? `<span class="standing-label">Your rank</span><strong>#${rank.Rank}</strong>
-          <span class="standing-time">${(rank.Seconds / 3600).toFixed(2)} h ${period === 'weekly' ? 'this week' : 'all time'}</span>`
-          : `<p>${state.Enabled ? 'Your profile is waiting to appear in this ranking.'
-            : 'Enable sharing in your profile settings to join.'}</p>`;
-        results.innerHTML = `<div class="leaderboard-standing">${mine}</div>` + (rows.length ? `<table>
-          <thead><tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Study hours</th>
-            <th scope="col" title="This calendar week compared with last calendar week, UTC">Weekly change</th></tr></thead>
+        results.innerHTML = rows.length ? `<table aria-labelledby="leaderboard-title">
+          <thead class="leaderboard-sr-only"><tr><th scope="col">Rank</th><th scope="col">Name</th>
+            <th scope="col">Study time</th><th scope="col">Change from last week</th></tr></thead>
           <tbody>${rows.map((row, i) => {
             const isMe = state.Enabled && row.PublicID === state.PublicID;
             const trend = studyTrend(row.CurrentWeekSeconds, row.PreviousWeekSeconds, 'last week');
             return `<tr class="${isMe ? 'me' : ''}">
-              <td><span class="leaderboard-rank ${i === 0 ? 'first' : ''}">${i + 1}</span></td>
-              <td><div class="leaderboard-person"><span class="leaderboard-avatar" aria-hidden="true">${escapeHtml(Array.from(row.DisplayName)[0] || '')}</span>
-                <span class="leaderboard-name">${escapeHtml(row.DisplayName)}</span>${isMe ? '<span class="leaderboard-you">You</span>' : ''}</div></td>
-              <td class="leaderboard-hours">${(row.Seconds / 3600).toFixed(2)} <small>h</small></td>
-              <td><span class="study-trend ${trend.direction}" title="${escapeHtml(trend.description)}" aria-label="${escapeHtml(trend.description)}"><span aria-hidden="true">${trend.symbol} ${trend.label}</span></span></td>
+              <td>${i + 1}</td>
+              <td class="leaderboard-name">${escapeHtml(row.DisplayName)}</td>
+              <td class="leaderboard-hours">${formatStopwatch(Math.floor(row.Seconds))}</td>
+              <td><span class="study-trend ${trend.direction}" title="${escapeHtml(trend.description)}"><span aria-hidden="true">${trend.symbol}</span> ${trend.label}</span></td>
             </tr>`;
-          }).join('')}</tbody></table><p class="leaderboard-note">Weekly change compares this week so far with last week.</p>`
-          : '<p class="leaderboard-message">No shared study time yet. Your next session could start the list.</p>');
+          }).join('')}</tbody></table>`
+          : '<p class="leaderboard-message">No shared study time yet. Your next session could start the list.</p>';
       } catch (error) {
         if (version !== request || !results.isConnected) return;
         if (background) return; // Keep the last successful table during a transient failure.
@@ -192,12 +192,6 @@
         results.querySelector('button').onclick = () => refresh();
       }
     }
-    buttons.forEach(button => button.onclick = () => {
-      if (period === button.dataset.period) return;
-      period = button.dataset.period;
-      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      refresh();
-    });
     await refresh();
     const timer = setInterval(async () => {
       if (!results.isConnected || view.style.display === 'none') { clearInterval(timer); return; }

@@ -86,7 +86,7 @@ CREATE TABLE ACTIVITY (
     
     -- keys relations
     PRIMARY KEY (ActivityID), 
-    Foreign KEY (CategoryID) REFERENCES CATEGORY (CategoryID) 
+    FOREIGN KEY (CategoryID) REFERENCES CATEGORY (CategoryID) 
 
 );
 

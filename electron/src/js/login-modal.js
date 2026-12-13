@@ -155,12 +155,17 @@ function renderWeeklyChart(colors, animate) {
   const max = Math.max(...days.map(d => sumMinutes(d.sessions)), 60);
 
   byId('weekly-bars').innerHTML = days.map(({ day, sessions }) => {
-    const segments = sessions.map(s => {
-      const height = Math.max(4, Math.round((s.minutes / max) * 155));
+    const courseMinutes = new Map();
+    sessions.forEach(({ subject, minutes }) => {
+      courseMinutes.set(subject, (courseMinutes.get(subject) || 0) + minutes);
+    });
+    const segments = Object.keys(colors).filter(subject => courseMinutes.get(subject) > 0).map(subject => {
+      const minutes = courseMinutes.get(subject);
+      const height = (minutes / max) * 155;
       return `
         <div class="bar-segment" data-target-height="${height}px"
-          style="height: ${animate ? 0 : height}px; background: ${colors[s.subject]};"
-          title="${escapeHtml(`${s.subject} (${s.task}): ${formatHoursMins(s.minutes)}`)}"></div>`;
+          style="height: ${animate ? 0 : height}px; background: ${colors[subject]};"
+          title="${escapeHtml(`${subject}: ${formatHoursMins(minutes)}`)}"></div>`;
     }).join('');
 
     return `
@@ -384,6 +389,7 @@ async function showStudyDashboard(user) {
 
   currentUser = user;
   elements.openLoginBtn.textContent = user.Fname;
+  byId('nav-course-controls').hidden = false;
   elements.loginPopup.style.display = 'none';
 
   await loadData();

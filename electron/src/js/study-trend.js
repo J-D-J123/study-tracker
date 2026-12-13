@@ -1,7 +1,8 @@
 (function (root) {
   function studyTrend(current, previous, comparison = 'the previous 7 days') {
-    if (!Number.isFinite(Number(previous)) || previous == null) {
-      return { direction: 'flat', symbol: '—', label: '', description: 'Previous study time is unavailable.' };
+    if (current == null || previous == null ||
+        !Number.isFinite(Number(current)) || !Number.isFinite(Number(previous))) {
+      return { direction: 'flat', symbol: '', label: 'N/A', description: 'Weekly comparison is unavailable because study totals could not be loaded.' };
     }
     current = Math.max(0, Number(current) || 0);
     previous = Math.max(0, Number(previous));

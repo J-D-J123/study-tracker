@@ -36,10 +36,20 @@
     <a href="about.html">About</a>
     <a href="demo.html">Demo</a>
 
-    <!-- Login on the Right -->
-    <a href="#" id="open-login-btn" class="right">
-      Log In
-    </a>
+    <!-- Course creation and account controls on the right -->
+    <div class="nav-account right">
+      <div id="nav-course-controls" hidden>
+        <button
+          type="button"
+          id="add-course-btn"
+          class="btn-add-course"
+          title="Add a new course"
+        >
+          + Course
+        </button>
+      </div>
+      <a href="#" id="open-login-btn">Log In</a>
+    </div>
 
   </nav>
 
@@ -126,14 +136,7 @@
           aria-label="Select a course to study"
         ></select>
 
-        <button
-          type="button"
-          id="add-course-btn"
-          class="btn-add-course"
-          title="Add a new course"
-        >
-          + Course
-        </button>
+
 
       </div>
 
