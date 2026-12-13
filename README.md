@@ -34,7 +34,7 @@ Run these from the 'electron' folder
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
-
+<!--
 1. Install dependencies
 
 ```powershell
@@ -58,7 +58,7 @@ exit
 $env:HOURGLASS_DB_PASSWORD='your_password'
 npm start
 ```
-
+-->
 
 ### On Mac / Linux
 
@@ -69,6 +69,7 @@ chmod +x setup.sh
 ./setup.sh
 ```
 
+<!--
 1. Install Dependencies
 ```bash 
     npm install 
@@ -90,6 +91,7 @@ chmod +x setup.sh
     export HOURGLASS_DB_PASSWORD='your_password'
     npm start
 ```
+-->
 
 ### Interactive demo
 
