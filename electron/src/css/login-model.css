@@ -108,3 +108,13 @@
   text-decoration: none;
   margin-left: 4px;
 }
+.signin-key-options { margin: 16px 0; text-align: left; font-size: 13px; }
+.signin-key-options label { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; }
+.signin-key-options input[type="checkbox"] { margin: 3px 0 0; }
+.signin-key-options button { margin-top: 12px; padding: 8px 12px; border: 1px solid #a3b18a;
+  border-radius: 6px; background: #f4f6f0; color: #344e41; cursor: pointer; }
+.signin-key-options [role="status"] { line-height: 1.5; }
+.signin-key-options [role="status"]:empty { display: none; }
+.modal-box { max-height: 85vh; overflow-y: auto; }
+.signin-key-card p { font-size: 13px; line-height: 1.6; }
+.signin-key-card > div { display: flex; gap: 10px; flex-wrap: wrap; }

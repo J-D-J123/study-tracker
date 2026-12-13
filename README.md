@@ -18,7 +18,7 @@
 
 
 # Hour Glass
-In general: A desktop app that tracks your study time by course. 
+TlDr; A desktop app that tracks your study time by course. 
 
 The application allows users to log how much time they spend on specific activities, such as tracking study sessions by subject and many more examples. To make this work, the database must store users, activities, categories, and time entries. 
 
@@ -76,4 +76,40 @@ npm start
     source .venv/bin/activate
     export HOURGLASS_DB_PASSWORD='your_password'
     npm start
+```
+
+### Interactive demo
+
+Open **Demo** before signing in to try the actual dashboard, timer, courses,
+History, goals, leaderboard, and profile with sample data. Demo changes stay in
+memory and never reach MySQL. **Reset demo** starts over; **Create an account**
+opens registration in the real app.
+
+### Optional sign-in key
+
+No database changes or migrations are needed. Key registration, expiration, and
+revocation are stored locally in the app’s user-data folder.
+
+Restart the app after upgrading. Select **Save a sign-in key after login or
+registration**, or open your profile and choose **Save a key file**. Choose a new
+`.hgkey` file on your computer or a USB drive. Hour Glass remembers its location
+and checks it at launch. If a drive's location changes, use **Sign in with a key
+file** to select it again.
+
+Keys use the operating system's secure storage and work with the original
+computer/system account. Linux requires an unlocked supported keyring; the
+plaintext fallback is refused. The key contains a random credential, and the device stores its SHA-256 hash. After local key validation, the app uses
+the existing email login to load the account. Keys expire after 90 days. Profile settings
+can revoke keys registered on this device, including a lost USB key. Logging out disables automatic
+sign-in until a key is selected again. Disconnecting a drive does not end an
+already-open session.
+
+The existing email-only login remains unchanged. Device keys add convenience;
+they do not replace the need for stronger account verification in a deployed app.
+
+Checks:
+
+```bash
+node --test electron/tests/*.test.js
+python3 -m unittest discover -s electron/backend/tests -v
 ```

@@ -10,7 +10,8 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "electron": "^45.7.0"
+    "electron": "^45.7.0",
+    "electron-reload": "^2.0.0-alpha.1"
   },
   "dependencies": {
     "three": "^0.149.0"

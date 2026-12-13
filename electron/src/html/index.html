@@ -270,9 +270,9 @@
             Most tracked activities
           </span>
 
-          <span class="side-badge">
+          <!-- <span class="side-badge">
             Recent
-          </span>
+          </span> -->
 
         </div>
 
@@ -326,13 +326,9 @@
       <!-- MODAL HEADING -->
 
       <h2>
-        Log in to see your data
+        Log in
       </h2>
 
-      <p class="modal-subtext">
-        Enter your registered email to load your study sessions,
-        categories, and goals.
-      </p>
 
 
       <!-- =====================================
@@ -364,6 +360,12 @@
 
 
       <!-- SIGNUP LINK -->
+
+      <div class="signin-key-options">
+        <label><input type="checkbox" id="save-signin-key"> Save a sign-in key after login or registration</label>
+        <button type="button" id="choose-signin-key">Sign in with a key file</button>
+        <p id="signin-key-status" role="status"></p>
+      </div>
 
       <div class="modal-footer">
 
@@ -451,7 +453,11 @@
        JAVASCRIPT
   ====================================== -->
 
+  <script src="../js/demo.js"></script>
   <script src="../js/login-modal.js"></script>
+  <script src="../js/study-trend.js"></script>
+  <script src="../js/pages.js"></script>
+  <script src="../js/signin-key-ui.js"></script>
 
   <script src="../../node_modules/three/build/three.min.js"></script>
   <script src="../js/hourglass.js"></script>

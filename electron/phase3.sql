@@ -76,6 +76,8 @@ CREATE TABLE GOAL (
     GoalID          INT NOT NULL AUTO_INCREMENT, 
     UserID          INT NOT NULL, 
     CategoryID      INT NOT NULL, 
+    Name            VARCHAR(50) NULL, 
+    Name            VARCHAR(50) NULL,
     TargetMinutes   INT NOT NULL CHECK (TargetMinutes > 0 ), 
     StartDate       DATE NOT NULL, 
     EndDate         DATE NULL, 
@@ -94,13 +96,15 @@ CREATE TABLE ENTRY (
     EndTime     DATETIME NULL, 
     ActivityID  INT NOT NULL, 
     UserID      INT NOT NULL, 
+    GoalID      INT NULL, 
 
     -- keys relations & checks 
     PRIMARY KEY (EntryID), 
     FOREIGN KEY (UserID) REFERENCES USERS(UserID) ON DELETE CASCADE, 
     FOREIGN KEY (ActivityID) REFERENCES ACTIVITY (ActivityID), 
+    FOREIGN KEY (GoalID) REFERENCES GOAL (GoalID) ON DELETE SET NULL, 
     CHECK (EndTime IS NULL OR EndTime > StartTime)
-); 
+);
 
 CREATE TABLE BREAK (
 

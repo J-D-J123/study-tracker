@@ -32,6 +32,16 @@ let courses = [];           // rows from CATEGORY
 let currentSessions = [];   // last 7 days from ENTRY
 let activeEntryId = null;   // the session being timed
 let stopwatchInterval = null;
+let bankedMs = 0;           // time counted before the last pause
+let runningSince = null;    // null while paused
+
+// Pause button, hidden until a session is running
+const pauseBtn = document.createElement('button');
+pauseBtn.type = 'button';
+pauseBtn.className = 'btn-add-course';
+setPauseIcon(false);
+pauseBtn.style.display = 'none';
+elements.startStopBtn.before(pauseBtn);
 
 // ==========================================
 // DATABASE HELPER
@@ -39,6 +49,7 @@ let stopwatchInterval = null;
 
 async function db(action, args) {
   try {
+    if (window.demoStore) return await window.demoStore.db(action, args);
     return await window.api.db(action, args);
   } catch (error) {
     alert(error.message.replace(/^Error invoking remote method 'db': (Error: )?/, ''));
@@ -55,7 +66,8 @@ async function loadData() {
     const start = new Date(row.StartTime.replace(' ', 'T'));
     return {
       subject: row.Course,
-      task: row.Task,
+      task: row.Goal && row.Task === `${row.Course} Study` ? row.Course : row.Task,
+      goal: row.Goal,
       minutes: row.Seconds / 60,
       day: DAYS_ORDER[(start.getDay() + 6) % 7]
     };
@@ -86,7 +98,10 @@ const sumMinutes = sessions => sessions.reduce((total, s) => total + s.minutes, 
 
 function getCourseColorMap() {
   return Object.fromEntries(
-    courses.map((c, index) => [c.Name, COURSE_PALETTE[index % COURSE_PALETTE.length]])
+    courses.map((c, index) => [
+      c.Name,
+      c.Color || COURSE_PALETTE[index % COURSE_PALETTE.length]
+    ])
   );
 }
 
@@ -145,7 +160,7 @@ function renderWeeklyChart(colors, animate) {
       return `
         <div class="bar-segment" data-target-height="${height}px"
           style="height: ${animate ? 0 : height}px; background: ${colors[s.subject]};"
-          title="${escapeHtml(`${s.subject} (${s.task}): ${s.minutes}m`)}"></div>`;
+          title="${escapeHtml(`${s.subject} (${s.task}): ${formatHoursMins(s.minutes)}`)}"></div>`;
     }).join('');
 
     return `
@@ -181,10 +196,11 @@ function renderCourseBreakdown(totals, totalMinutes, colors, animate) {
 function renderRecentSessions(colors) {
   byId('recent-sessions-list').innerHTML = [...currentSessions]
     .reverse()
+    .slice(0, 5)
     .map(s => `
       <li class="activity-item">
         <div>
-          <div class="activity-title">${escapeHtml(s.task)}</div>
+          <div class="activity-title">${escapeHtml(s.task)}${s.goal ? ` <span class="goal-tag">${escapeHtml(s.goal)}</span>` : ""}</div>
           <div class="activity-course">
             <span class="course-dot" style="background: ${colors[s.subject]}"></span>
             <span>${escapeHtml(s.subject)} &bull; ${s.day}</span>
@@ -228,6 +244,34 @@ function renderDashboard(animate = true) {
 // STOPWATCH
 // ==========================================
 
+function runClock() {
+  runningSince = Date.now();
+  stopwatchInterval = setInterval(() => {
+    const ms = bankedMs + Date.now() - runningSince;
+    elements.timerDisplay.textContent = formatStopwatch(Math.floor(ms / 1000));
+  }, 250);
+}
+
+pauseBtn.addEventListener('click', async () => {
+  pauseBtn.disabled = true;
+  const args = { user_id: currentUser.UserID, entry_id: activeEntryId };
+  try {
+    if (runningSince !== null) {
+      await db('pause_session', args);
+      clearInterval(stopwatchInterval);
+      bankedMs += Date.now() - runningSince;
+      runningSince = null;
+      setPauseIcon(true);
+    } else {
+      await db('resume_session', args);
+      runClock();
+      setPauseIcon(false);
+    }
+  } finally {
+    pauseBtn.disabled = false;
+  }
+});
+
 async function startSession() {
   const course = courses.find(c => c.Name === elements.subjectSelect.value);
   if (!course) {
@@ -241,11 +285,10 @@ async function startSession() {
     task: elements.taskInput.value.trim() || `${course.Name} Study`
   });
 
-  const startedAt = Date.now();
-  stopwatchInterval = setInterval(() => {
-    elements.timerDisplay.textContent =
-      formatStopwatch(Math.floor((Date.now() - startedAt) / 1000));
-  }, 1000);
+  bankedMs = 0;
+  runClock();
+  setPauseIcon(false);
+  pauseBtn.style.display = '';
 
   elements.startStopBtn.textContent = 'STOP';
   elements.startStopBtn.classList.add('is-running');
@@ -253,13 +296,15 @@ async function startSession() {
 
 async function stopSession() {
   await db('stop_session', {
-  user_id: currentUser.UserID,
-  entry_id: activeEntryId,
-  task: elements.taskInput.value
-});
+    user_id: currentUser.UserID,
+    entry_id: activeEntryId,
+    task: elements.taskInput.value
+  });
 
   clearInterval(stopwatchInterval);
   activeEntryId = null;
+  runningSince = null;
+  pauseBtn.style.display = 'none';
 
   elements.startStopBtn.textContent = 'START';
   elements.startStopBtn.classList.remove('is-running');
@@ -288,7 +333,11 @@ elements.startStopBtn.addEventListener('click', async () => {
 // ==========================================
 
 elements.addCourseBtn.addEventListener('click', () => {
-  if (byId('new-course-input')) return;
+  const openBox = byId('new-course-input');
+  if (openBox) {
+    openBox.remove();
+    return;
+  }
 
   const input = document.createElement('input');
   input.id = 'new-course-input';
@@ -355,6 +404,7 @@ elements.loginForm.addEventListener('submit', async event => {
 
   const user = await db('login', { email: byId('popup-email').value.trim() });
   await showStudyDashboard(user);
+  await window.afterSignIn?.();
 });
 
 elements.signupForm.addEventListener('submit', async event => {
@@ -368,4 +418,15 @@ elements.signupForm.addEventListener('submit', async event => {
     phones: byId('signup-phones').value
   });
   await showStudyDashboard(user);
+  await window.afterSignIn?.();
 });
+function setPauseIcon(paused) {
+  const shape = paused
+    ? '<path d="M8 5v14l11-7z"/>'
+    : '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+  pauseBtn.innerHTML =
+    `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">${shape}</svg>`;
+  pauseBtn.id = 'pause-btn';
+  pauseBtn.title = paused ? 'Resume' : 'Pause';
+  pauseBtn.setAttribute('aria-label', pauseBtn.title);
+}

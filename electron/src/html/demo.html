@@ -3,58 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Demo - Hour Glass</title>
-  <link rel="stylesheet" href="../css/index.css">
+  <meta http-equiv="refresh" content="0;url=index.html?demo=1">
+  <title>Try Hour Glass</title>
 </head>
-<body>
-
-  <div class="navbar">
-    <a href="index.html">Home</a>
-    <a href="about.html">About</a>
-    <a href="demo.html" class="active">Demo</a>
-    <a href="index.html" class="right" title="Go Home">
-      <img src="../../icons/clock-no-background.png" alt="Hour Glass Icon" class="nav-icon">
-    </a>
-  </div>
-
-  <div class="header">
-    <h1>Interactive Demo</h1>
-    <p>Try out the live study and break timer without logging in.</p>
-  </div>
-
-  <div class="container">
-    <div class="card">
-      <h2>Sample Session Timer</h2>
-      <p style="margin-bottom: 14px;">Test starting a study session, taking a break, and logging a sample entry:</p>
-      <div id="demo-timer" style="font-size: 36px; font-weight: bold; margin-bottom: 12px;">00:00:00</div>
-      <button id="demo-start" class="btn btn-primary">Start Demo Timer</button>
-      <button id="demo-stop" class="btn btn-danger" disabled>Stop</button>
-    </div>
-  </div>
-
-  <script>
-    let sec = 0, interval = null;
-    const display = document.getElementById('demo-timer');
-    const startBtn = document.getElementById('demo-start');
-    const stopBtn = document.getElementById('demo-stop');
-
-    startBtn.addEventListener('click', () => {
-      startBtn.disabled = true;
-      stopBtn.disabled = false;
-      interval = setInterval(() => {
-        sec++;
-        const h = String(Math.floor(sec / 3600)).padStart(2, '0');
-        const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-        const s = String(sec % 60).padStart(2, '0');
-        display.textContent = `${h}:${m}:${s}`;
-      }, 1000);
-    });
-
-    stopBtn.addEventListener('click', () => {
-      clearInterval(interval);
-      startBtn.disabled = false;
-      stopBtn.disabled = true;
-    });
-  </script>
-</body>
+<body><p><a href="index.html?demo=1">Open the interactive Hour Glass demo</a></p></body>
 </html>

@@ -1,5 +1,6 @@
-"""Reads one JSON request per line on stdin, writes one JSON reply per line on stdout.
-Don't print() anything else here, or it will corrupt the replies."""
+
+
+
 import json
 import os
 import sys
@@ -8,6 +9,16 @@ import mysql.connector
 
 db = None
 
+COURSE_COLORS = [
+    "#df168b",
+    "#588157",
+    "#3a86ff",
+    "#ff9f1c",
+    "#845ec2",
+    "#00a896",
+    "#e76f51",
+    "#577590",
+]
 
 def connect():
     global db
@@ -65,10 +76,103 @@ def add_course(cur, name, color=None):
     name = name.strip()
     if not name:
         raise ValueError("Course name is required.")
+
+    if not color:
+        cur.execute("SELECT COUNT(*) AS Total FROM CATEGORY")
+        count = cur.fetchone()["Total"]
+        color = COURSE_COLORS[count % len(COURSE_COLORS)]
+
     return get_or_create(
         cur,
         "SELECT CategoryID FROM CATEGORY WHERE Name = %s", (name,),
-        "INSERT INTO CATEGORY (Name, Color) VALUES (%s, %s)", (name, color))
+        "INSERT INTO CATEGORY (Name, Color) VALUES (%s, %s)",
+        (name, color)
+    )
+
+
+def rename_course(cur, category_id, name):
+    name = name.strip()
+    if not name:
+        raise ValueError("Course name is required.")
+
+    cur.execute(
+        "SELECT CategoryID FROM CATEGORY WHERE CategoryID = %s",
+        (category_id,)
+    )
+    if not cur.fetchone():
+        raise ValueError("Course not found.")
+
+    cur.execute(
+        "UPDATE CATEGORY SET Name = %s WHERE CategoryID = %s",
+        (name, category_id)
+    )
+
+    return {"success": True}
+
+
+def update_course_color(cur, category_id, color):
+    if color is not None and (
+        len(color) != 7 or not color.startswith("#")
+    ):
+        raise ValueError("Invalid color. Use a hex color.")
+
+    cur.execute(
+        "SELECT CategoryID FROM CATEGORY WHERE CategoryID = %s",
+        (category_id,)
+    )
+    if not cur.fetchone():
+        raise ValueError("Course not found.")
+
+    cur.execute(
+        "UPDATE CATEGORY SET Color = %s WHERE CategoryID = %s",
+        (color, category_id)
+    )
+
+    return {"success": True}
+
+
+
+def delete_course(cur, category_id):
+    # Find activities belonging to this course.
+    cur.execute(
+        "SELECT ActivityID FROM ACTIVITY WHERE CategoryID = %s",
+        (category_id,)
+    )
+    activities = [row["ActivityID"] for row in cur.fetchall()]
+
+    if activities:
+        placeholders = ",".join(["%s"] * len(activities))
+
+        # Delete associated study sessions.
+        cur.execute(
+            f"""DELETE FROM ENTRY
+                WHERE ActivityID IN ({placeholders})""",
+            tuple(activities)
+        )
+        # BREAK and TOPICTAG records cascade automatically.
+
+        cur.execute(
+            f"DELETE FROM ACTIVITY WHERE ActivityID IN ({placeholders})",
+            tuple(activities)
+        )
+
+    # Delete goals belonging to this course.
+    cur.execute(
+        "DELETE FROM GOAL WHERE CategoryID = %s",
+        (category_id,)
+    )
+
+    # Delete the course.
+    cur.execute(
+        "DELETE FROM CATEGORY WHERE CategoryID = %s",
+        (category_id,)
+    )
+
+    if cur.rowcount == 0:
+        raise ValueError("Course not found.")
+
+    return {"success": True}
+
 
 
 # ---------- sessions ----------
@@ -87,7 +191,36 @@ def start_session(cur, user_id, category_id, task=""):
     return cur.lastrowid
 
 
+def pause_session(cur, user_id, entry_id):
+    cur.execute(
+        """SELECT EntryID FROM ENTRY
+           WHERE EntryID = %s AND UserID = %s AND EndTime IS NULL""",
+        (entry_id, user_id))
+    if not cur.fetchall():
+        raise ValueError("No running session to pause.")
+    cur.execute(
+        """SELECT COALESCE(MAX(BreakID), 0) + 1 AS NextID
+           FROM BREAK WHERE EntryID = %s""",
+        (entry_id,))
+    break_id = cur.fetchone()["NextID"]
+    cur.execute(
+        "INSERT INTO BREAK (BreakID, StartTime, EntryID) VALUES (%s, NOW(), %s)",
+        (break_id, entry_id))
+    return break_id
+
+
+def resume_session(cur, user_id, entry_id):
+    owned = """EntryID = %s AND EndTime IS NULL
+               AND EntryID IN (SELECT EntryID FROM ENTRY WHERE UserID = %s)"""
+    # a break under one second is dropped, since CHECK needs EndTime > StartTime
+    cur.execute(f"DELETE FROM BREAK WHERE {owned} AND StartTime >= NOW()",
+                (entry_id, user_id))
+    cur.execute(f"UPDATE BREAK SET EndTime = NOW() WHERE {owned}",
+                (entry_id, user_id))
+
+
 def stop_session(cur, user_id, entry_id, task=""):
+    resume_session(cur, user_id, entry_id)   # close a break if still paused
     task = task.strip()
     if task:
         cur.execute(
@@ -118,6 +251,8 @@ def get_sessions(cur, user_id, days=7):
     """Finished sessions, newest first. Seconds = end - start - breaks."""
     cur.execute(
         """SELECT e.EntryID, a.Name AS Task, c.Name AS Course, e.StartTime,
+                  (SELECT COALESCE(g.Name, CONCAT(g.TargetMinutes, ' min goal'))
+                   FROM GOAL g WHERE g.GoalID = e.GoalID) AS Goal,
                   CAST(TIMESTAMPDIFF(SECOND, e.StartTime, e.EndTime)
                        - COALESCE((SELECT SUM(TIMESTAMPDIFF(SECOND, b.StartTime, b.EndTime))
                                    FROM BREAK b WHERE b.EntryID = e.EntryID), 0)
@@ -132,10 +267,15 @@ def get_sessions(cur, user_id, days=7):
     return cur.fetchall()
 
 
-# Only these can be called from the app
 ACTIONS = {f.__name__: f for f in (
     login, signup, list_courses, add_course,
-    start_session, stop_session, get_sessions)}
+    rename_course, update_course_color, delete_course,
+    start_session, pause_session, resume_session,
+    stop_session, get_sessions)}
+
+
+import pages
+ACTIONS.update(pages.ACTIONS)
 
 
 def main():

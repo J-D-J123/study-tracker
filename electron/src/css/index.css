@@ -69,7 +69,10 @@ html, body {
   text-align: center; /* Center the text */
   padding: 14px 20px; /* Add some padding */
   text-decoration: none; /* Remove underline */
+  padding-block: 8px; 
 }
+
+
 
 /* Right-aligned link */
 .navbar a.right {
