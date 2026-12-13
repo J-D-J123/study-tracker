@@ -87,9 +87,6 @@ opens registration in the real app.
 
 ### Optional sign-in key
 
-No database changes or migrations are needed. Key registration, expiration, and
-revocation are stored locally in the app’s user-data folder.
-
 Restart the app after upgrading. Select **Save a sign-in key after login or
 registration**, or open your profile and choose **Save a key file**. Choose a new
 `.hgkey` file on your computer or a USB drive. Hour Glass remembers its location
@@ -97,15 +94,10 @@ and checks it at launch. If a drive's location changes, use **Sign in with a key
 file** to select it again.
 
 Keys use the operating system's secure storage and work with the original
-computer/system account. Linux requires an unlocked supported keyring; the
-plaintext fallback is refused. The key contains a random credential, and the device stores its SHA-256 hash. After local key validation, the app uses
-the existing email login to load the account. Keys expire after 90 days. Profile settings
+computer/system account. Keys expire after 90 days. Profile settings
 can revoke keys registered on this device, including a lost USB key. Logging out disables automatic
 sign-in until a key is selected again. Disconnecting a drive does not end an
 already-open session.
-
-The existing email-only login remains unchanged. Device keys add convenience;
-they do not replace the need for stronger account verification in a deployed app.
 
 Checks:
 
