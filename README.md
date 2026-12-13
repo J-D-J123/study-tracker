@@ -29,6 +29,12 @@ Run these from the 'electron' folder
 
 ### On Windows 
 
+1a. Easy Install
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+
 1. Install dependencies
 
 ```powershell
@@ -55,6 +61,13 @@ npm start
 
 
 ### On Mac / Linux
+
+1a. Easy Install 
+
+```bash
+chmod +x setup.sh
+./setup.sh
+```
 
 1. Install Dependencies
 ```bash 
