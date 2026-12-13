@@ -15,6 +15,7 @@ if (!app.isPackaged && process.env.NODE_ENV !== 'production') {
 
 const pending = new Map();
 let python;
+let leaderboardWorker;
 let nextId = 1;
 let tray;
 let quitting = false;
@@ -41,24 +42,86 @@ function failAll(message) {
   python = null;
 }
 
+function pythonCommand() {
+  const localPython = path.join(__dirname, '.venv',
+    ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']));
+  return process.env.HOURGLASS_PYTHON || (fs.existsSync(localPython)
+    ? localPython : process.platform === 'win32' ? 'python' : 'python3');
+}
+
+function startLeaderboardWorker() {
+  // The sender calculates local MySQL totals; only the server holds the Supabase secret.
+  if (!fs.existsSync(path.join(__dirname, '.env.relay'))) return;
+  let reported = false;
+  const failed = () => {
+    if (quitting || reported) return;
+    reported = true;
+    dialog.showErrorBox('leaderbaord sync stopped',
+      'Your study history is saved. Check the relay connection and restart Hour Glass to retry syncing.');
+  };
+  try {
+    leaderboardWorker = spawn(pythonCommand(), ['-u', path.join(__dirname, 'backend', 'leaderboard_worker.py')], {
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, stdio: 'ignore'
+    });
+    leaderboardWorker.on('error', failed);
+    leaderboardWorker.on('close', failed);
+  } catch { failed(); }
+}
+
 function startPython() {
-  const command = process.platform === 'win32' ? 'python' : 'python3';
+  const command = pythonCommand();
 
-  python = spawn(command, ['-u', path.join(__dirname, 'backend', 'db.py')], {
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+  return new Promise((resolve, reject) => {
+    let ready = false;
+    let failed = false;
+    let stderr = '';
+    let child;
+    const timer = setTimeout(() => fail('Python backend did not become ready within 15 seconds.'), 15000);
+    function fail(message) {
+      if (failed) return;
+      failed = true;
+      clearTimeout(timer);
+      const detail = stderr.trim();
+      const error = new Error(detail ? `${message}\n\n${detail}` : message);
+      failAll(error.message);
+      if (child && child.exitCode === null) child.kill();
+      if (!ready) reject(error);
+      else if (!quitting) dialog.showErrorBox('Python backend stopped',
+        'Please restart Hour Glass to reconnect. Saved sessions are preserved.\n\n' + error.message);
+    }
+
+    try {
+      child = spawn(command, ['-u', path.join(__dirname, 'backend', 'db.py')], {
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+      });
+      python = child;
+      readline.createInterface({ input: child.stdout }).on('line', line => {
+        let reply;
+        try { reply = JSON.parse(line); }
+        catch { fail('Python backend returned an invalid response.'); return; }
+        if (!reply || typeof reply !== 'object') {
+          fail('Python backend returned an invalid response.');
+          return;
+        }
+        if (reply.ready === true && !failed) {
+          ready = true;
+          clearTimeout(timer);
+          resolve();
+          return;
+        }
+        const request = pending.get(reply.id);
+        if (!request) return;
+        pending.delete(reply.id);
+        reply.ok ? request.resolve(reply.data) : request.reject(new Error(reply.error));
+      });
+      child.stderr.on('data', data => { stderr = (stderr + data.toString()).slice(-4000); });
+      child.stdin.on('error', err => fail(`Python backend connection failed: ${err.message}`));
+      child.on('error', err => fail(`Could not start Python: ${err.message}`));
+      child.on('close', code => fail(`Python backend stopped (exit code ${code}).`));
+    } catch (error) {
+      fail(`Could not start Python: ${error.message}`);
+    }
   });
-
-  readline.createInterface({ input: python.stdout }).on('line', line => {
-    const reply = JSON.parse(line);
-    const request = pending.get(reply.id);
-    if (!request) return;
-    pending.delete(reply.id);
-    reply.ok ? request.resolve(reply.data) : request.reject(new Error(reply.error));
-  });
-
-  python.stderr.on('data', data => console.error(`[python] ${data}`));
-  python.on('error', err => failAll(`Could not start Python: ${err.message}`));
-  python.on('exit', () => failAll('Python backend stopped.'));
 }
 
 function databaseRequest(action, args = {}) { return new Promise((resolve, reject) => {
@@ -76,11 +139,13 @@ function requireAppSender(event) {
   }
 }
 
-const userActions = new Set(['get_sessions', 'start_session', 'pause_session', 'resume_session',
+const userActions = new Set(['get_sessions', 'get_active_session', 'start_session', 'pause_session', 'resume_session',
   'stop_session', 'list_goals', 'add_goal', 'delete_goal', 'set_goal', 'get_profile',
-  'update_profile', 'history', 'save_note', 'rename_session', 'delete_session', 'update_session_end']);
+  'update_profile', 'history', 'save_note', 'rename_session', 'delete_session', 'update_session_end',
+  'get_leaderboard_status', 'enable_leaderboard', 'disable_leaderboard', 'sync_leaderboard',
+  'get_user_rank']);
 const sharedActions = new Set(['list_courses', 'add_course', 'rename_course', 'update_course_color',
-  'delete_course', 'leaderboard']);
+  'delete_course', 'leaderboard', 'get_leaderboard']);
 ipcMain.handle('db', async (event, action, args = {}) => {
   requireAppSender(event);
   if (action === 'login' || action === 'signup') {
@@ -141,8 +206,18 @@ function createWindow() {
   return win;
 }
 
-app.whenReady().then(() => {
-  startPython();
+app.whenReady().then(async () => {
+  try {
+    await startPython();
+  } catch (error) {
+    dialog.showErrorBox('Unable to start Hour Glass',
+      'The Python backend could not connect. Check that Python dependencies are installed, '
+      + 'MySQL is running, and your database settings are correct.\n\n' + error.message);
+    app.quit();
+    return;
+  }
+  if (quitting || !python) return;
+  startLeaderboardWorker();
   keyManager = createKeyManager({ safeStorage, dialog,
     configPath: path.join(app.getPath('userData'), 'signin-key.json'), db: databaseRequest });
 
@@ -174,6 +249,10 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+  if (leaderboardWorker) {
+    leaderboardWorker.kill();
+    leaderboardWorker = null;
+  }
   if (python) {
     python.kill();
     python = null;

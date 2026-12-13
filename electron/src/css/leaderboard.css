@@ -1,0 +1,41 @@
+.card.leaderboard-card { padding: 24px; border: 1px solid #bdc7ad; border-radius: 14px; }
+.leaderboard-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.leaderboard-header h2 { margin: 0; font-size: 24px; letter-spacing: -.5px; }
+.leaderboard-periods { display: inline-flex; padding: 4px; gap: 3px; border-radius: 9px; background: #eef0e9; }
+.card .leaderboard-periods button { padding: 8px 13px; background: transparent; color: #66725f; font-size: 13px; font-weight: 600; }
+.card .leaderboard-periods button[aria-pressed="true"] { background: #fff; color: #344e41; box-shadow: 0 1px 4px #344e411c; }
+.leaderboard-periods button:focus-visible { outline: 2px solid #588157; outline-offset: 2px; }
+.leaderboard-standing { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 20px; border-radius: 9px; background: #f0f4ec; font-size: 13px; }
+.leaderboard-standing .standing-label { color: #607258; }
+.leaderboard-standing strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.leaderboard-standing .standing-time { margin-left: auto; color: #50634a; }
+.leaderboard-standing p { margin: 0; line-height: 1.5; }
+#leaderboard-results table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+#leaderboard-results th { padding: 0 10px 10px; font-size: 11px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: #7b8575; text-align: left; }
+#leaderboard-results td { padding: 14px 10px; border-bottom: 1px solid #ecefe7; vertical-align: middle; }
+#leaderboard-results th:first-child, #leaderboard-results td:first-child { width: 42px; padding-left: 8px; }
+#leaderboard-results th:nth-child(3), #leaderboard-results td:nth-child(3) { width: 92px; text-align: right; }
+#leaderboard-results th:last-child, #leaderboard-results td:last-child { width: 108px; text-align: right; padding-right: 8px; }
+#leaderboard-results tr:last-child td { border-bottom: 0; }
+#leaderboard-results tr.me { background: #f5f7f1; font-weight: normal; }
+.leaderboard-rank { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; color: #7a8673; font-size: 13px; font-variant-numeric: tabular-nums; }
+.leaderboard-rank.first { color: #856c2f; background: #f6efdb; border-radius: 50%; font-weight: bold; }
+.leaderboard-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.leaderboard-avatar { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 32px; height: 32px; border-radius: 50%; background: #e9eee1; color: #65784c; font-size: 13px; font-weight: 600; }
+.leaderboard-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.leaderboard-you { font-size: 10px; color: #697a5d; background: #e6eddf; padding: 3px 5px; border-radius: 4px; font-weight: normal; }
+.leaderboard-hours { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.leaderboard-hours small { color: #7b8575; font-weight: normal; font-size: 12px; }
+#leaderboard-results .study-trend { min-width: 62px; box-sizing: border-box; font-size: 11px; padding: 5px 7px; border-radius: 6px; }
+.leaderboard-note { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #ecefe7; font-size: 11px; color: #7b8575; }
+.leaderboard-message { padding: 20px 0; color: #6a7862; font-size: 14px; }
+@media (max-width: 560px) {
+  .card.leaderboard-card { padding: 18px 12px; }
+  .leaderboard-header { align-items: flex-start; gap: 12px; flex-direction: column; }
+  #leaderboard-results th, #leaderboard-results td { padding-left: 5px; padding-right: 5px; }
+  #leaderboard-results th:first-child, #leaderboard-results td:first-child { width: 26px; padding-left: 0; }
+  #leaderboard-results th:nth-child(3), #leaderboard-results td:nth-child(3) { width: 64px; }
+  #leaderboard-results th:last-child, #leaderboard-results td:last-child { width: 82px; padding-right: 0; }
+  .leaderboard-avatar { display: none; }
+  .leaderboard-person { gap: 5px; flex-wrap: wrap; }
+}

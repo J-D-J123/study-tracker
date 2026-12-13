@@ -4,6 +4,7 @@
 import json
 import os
 import sys
+from pathlib import Path
 
 import mysql.connector
 
@@ -20,15 +21,44 @@ COURSE_COLORS = [
     "#577590",
 ]
 
+def database_settings():
+    # Keep local credentials out of source control; environment variables override them.
+    config_path = Path(__file__).resolve().parents[1] / "db-config.json"
+    try:
+        config = json.loads(config_path.read_text()) if config_path.exists() else {}
+    except (OSError, ValueError) as error:
+        raise ValueError("Could not read electron/db-config.json. Check its JSON formatting.") from error
+    if not isinstance(config, dict):
+        raise ValueError("electron/db-config.json must contain a JSON object.")
+    settings = {
+        key: os.getenv(env, config.get(key, default))
+        for key, env, default in (
+            ("host", "HOURGLASS_DB_HOST", "localhost"),
+            ("user", "HOURGLASS_DB_USER", "hourglass"),
+            ("password", "HOURGLASS_DB_PASSWORD", ""),
+        )
+    }
+    if not all(isinstance(value, str) for value in settings.values()):
+        raise ValueError("Database host, user, and password must be strings in electron/db-config.json.")
+    return settings
+
+
 def connect():
     global db
     if db is None:
-        db = mysql.connector.connect(
-            host=os.getenv("HOURGLASS_DB_HOST", "localhost"),
-            user=os.getenv("HOURGLASS_DB_USER", "hourglass"),
-            password=os.getenv("HOURGLASS_DB_PASSWORD", ""),
-            database="study_tracker",
-        )
+        settings = database_settings()
+        try:
+            db = mysql.connector.connect(
+                **settings, database="study_tracker", connection_timeout=5)
+        except mysql.connector.Error as error:
+            if error.errno == 1045:
+                reason = ("No database password was supplied." if not settings["password"]
+                          else "MySQL rejected the configured username or password.")
+                raise ValueError(
+                    reason + " Set HOURGLASS_DB_PASSWORD before launching, or copy "
+                    "electron/db-config.example.json to electron/db-config.json and enter "
+                    "the password for your MySQL account there.") from None
+            raise
     else:
         db.ping(reconnect=True)
     return db
@@ -177,7 +207,30 @@ def delete_course(cur, category_id):
 
 # ---------- sessions ----------
 
+def get_active_session(cur, user_id):
+    """Recover unfinished work using the database clock, including open breaks."""
+    cur.execute(
+        """SELECT e.EntryID, a.Name AS Task, c.Name AS Course, e.GoalID,
+                  EXISTS(SELECT 1 FROM BREAK b
+                         WHERE b.EntryID = e.EntryID AND b.EndTime IS NULL) AS Paused,
+                  CAST(TIMESTAMPDIFF(SECOND, e.StartTime, NOW())
+                       - COALESCE((SELECT SUM(TIMESTAMPDIFF(
+                           SECOND, b.StartTime, COALESCE(b.EndTime, NOW())))
+                           FROM BREAK b WHERE b.EntryID = e.EntryID), 0)
+                       AS SIGNED) AS Seconds
+           FROM ENTRY e
+           JOIN ACTIVITY a ON a.ActivityID = e.ActivityID
+           JOIN CATEGORY c ON c.CategoryID = a.CategoryID
+           WHERE e.UserID = %s AND e.EndTime IS NULL
+           ORDER BY e.StartTime DESC, e.EntryID DESC LIMIT 1""",
+        (user_id,))
+    return cur.fetchone()
+
+
 def start_session(cur, user_id, category_id, task=""):
+    active = get_active_session(cur, user_id)
+    if active:
+        return active["EntryID"]
     task = task.strip() or "Study session"
     activity_id = get_or_create(
         cur,
@@ -271,14 +324,29 @@ ACTIONS = {f.__name__: f for f in (
     login, signup, list_courses, add_course,
     rename_course, update_course_color, delete_course,
     start_session, pause_session, resume_session,
-    stop_session, get_sessions)}
+    stop_session, get_sessions, get_active_session)}
 
 
 import pages
 ACTIONS.update(pages.ACTIONS)
+from supabase_leaderboard import get_leaderboard, get_user_rank
+ACTIONS.update(get_leaderboard=get_leaderboard, leaderboard=get_leaderboard, get_user_rank=get_user_rank)
+import leaderboard_sync
+ACTIONS.update(leaderboard_sync.ACTIONS)
 
 
 def main():
+    # Electron waits for this acknowledgement before opening the application.
+    conn = connect()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT 1")
+        cur.fetchall()
+        conn.commit()
+    finally:
+        cur.close()
+    print(json.dumps({"ready": True}), flush=True)
+
     for line in sys.stdin:
         request = {}
         try:
@@ -286,7 +354,9 @@ def main():
             conn = connect()
             cur = conn.cursor(dictionary=True)
             try:
-                data = ACTIONS[request["action"]](cur, **request.get("args", {}))
+                args = request.get("args", {})
+                data = ACTIONS[request["action"]](cur, **args)
+                leaderboard_sync.queue_after_action(cur, request["action"], args, data)
                 conn.commit()
             except Exception:
                 conn.rollback()
@@ -300,4 +370,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        # A concise startup diagnostic is shown by Electron; no traceback dialog.
+        print(str(error), file=sys.stderr, flush=True)
+        sys.exit(1)
