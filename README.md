@@ -1,6 +1,6 @@
 <div align="center">
 
-  <img src="icons/hour-glass-no-bg.png" alt="Hour Glass logo" width="140">
+  <img src="https://github.com/J-D-J123/study-tracker/blob/main/electron/icons/hour-glass-no-bg.png" alt="Hour Glass logo" width="140">
 
   <h1>Hour Glass</h1>
 
