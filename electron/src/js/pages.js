@@ -30,8 +30,8 @@
   view.style.display = 'none';
   elements.dashboard.after(view);
 
-  const goalsLink = document.querySelector('.navbar a[href="about.html"]');
-  const friendsLink = document.querySelector('.navbar a[href="demo.html"]');
+  const goalsLink = document.getElementById('goals-link');
+  const friendsLink = document.getElementById('friends-link');
   const time = seconds => formatHoursMins(seconds / 60);
   const mine = () => ({ user_id: currentUser.UserID });
   const formData = form => Object.fromEntries(new FormData(form));
@@ -404,8 +404,8 @@ async function coursesPage() {
 
   // swap the navbar once someone logs in
   const originalShow = window.showStudyDashboard;
-  window.showStudyDashboard = async user => {
-    await originalShow(user);
+  window.showStudyDashboard = async (user, demo = false) => {
+    await originalShow(user, demo);
     goalsLink.textContent = 'Goals';
     friendsLink.textContent = 'Friends';
     historyLink.style.display = '';
@@ -416,7 +416,7 @@ async function coursesPage() {
   // while logged in, these open screens without leaving the page
   function takeOver(link, render) {
     link.addEventListener('click', event => {
-      if (!currentUser) return;                 // logged out: behave as before
+      if (!currentUser || (link === elements.openLoginBtn && window.demoStore)) return;
       event.preventDefault();
       event.stopImmediatePropagation();         // don't reopen the login popup
       show(render);
@@ -480,8 +480,8 @@ async function coursesPage() {
   // Refresh whenever the dashboard is displayed.
   const originalShow = window.showStudyDashboard;
 
-  window.showStudyDashboard = async user => {
-    await originalShow(user);
+  window.showStudyDashboard = async (user, demo = false) => {
+    await originalShow(user, demo);
     await fill();
   };
 

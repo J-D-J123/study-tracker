@@ -76,7 +76,6 @@ CREATE TABLE GOAL (
     GoalID          INT NOT NULL AUTO_INCREMENT, 
     UserID          INT NOT NULL, 
     CategoryID      INT NOT NULL, 
-    Name            VARCHAR(50) NULL, 
     Name            VARCHAR(50) NULL,
     TargetMinutes   INT NOT NULL CHECK (TargetMinutes > 0 ), 
     StartDate       DATE NOT NULL, 

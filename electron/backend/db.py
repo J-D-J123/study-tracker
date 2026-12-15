@@ -27,7 +27,7 @@ def connect():
             host=os.getenv("HOURGLASS_DB_HOST", "localhost"),
             user=os.getenv("HOURGLASS_DB_USER", "hourglass"),
             password=os.getenv("HOURGLASS_DB_PASSWORD", ""),
-            database="study_tracker",
+            database=os.getenv("HOURGLASS_DB_NAME", "study_tracker"),
         )
     else:
         db.ping(reconnect=True)

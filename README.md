@@ -93,12 +93,68 @@ chmod +x setup.sh
 ```
 -->
 
+## Start after setup
+
+Once setup is complete, use these commands from the `electron` folder for
+everyday launches. The scripts select the virtual environment automatically
+and prompt for your app database password if `HOURGLASS_DB_PASSWORD` is not
+already set. They do not install dependencies or recreate the database.
+Make sure MySQL is running first.
+
+### Windows (PowerShell)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+### macOS / Linux
+
+```bash
+bash start.sh
+```
+
+### Saved sample MySQL database
+
+To automatically create and fill a separate `study_tracker_sample` database,
+run one of these from `electron` (MySQL must be installed and running):
+
+```bash
+# macOS / Linux: first-time sample setup and launch
+bash setup.sh --sample
+# Later launches
+bash start.sh --sample
+```
+
+```powershell
+# Windows: first-time sample setup and launch
+powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Sample
+# Later launches
+powershell -ExecutionPolicy Bypass -File .\start.ps1 -Sample
+```
+
+Setup asks you to choose a password for the separate `hourglass_sample` database
+user. Use that password for later sample launches. Your regular `study_tracker`
+database and its database user are unchanged by sample setup.
+
+Click **Log In** at the top right and enter `alex@example.com` to use saved sample
+data. Other sample accounts are `jordan@example.com` and `sam@example.com`.
+The database includes three courses, goals, and ten weeks of varied study history for
+each account. Changes after signing in are saved in MySQL; the opening demo
+still uses temporary data until you sign in.
+
+Study days vary in length, with days off and busier exam/project weeks.
+Use the month arrows in **History** to browse earlier months; the dashboard shows
+the most recent week. Running sample setup again fills missing sample study days
+without replacing existing sessions. To rebuild only the sample
+database with fresh dates, use `bash setup.sh --sample --reset` or
+`.\setup.ps1 -Sample -Reset`; this asks for confirmation before deleting sample data.
+Run the launch script without the sample option to return to your regular database.
+
 ### Interactive demo
 
-Open **Demo** before signing in to try the actual dashboard, timer, courses,
+The app opens directly in the demo so you can try the dashboard, timer, courses,
 History, goals, leaderboard, and profile with sample data. Demo changes stay in
-memory and never reach MySQL. **Reset demo** starts over; **Create an account**
-opens registration in the real app.
+memory and never reach MySQL. **Reset demo** starts over. Use **Log In** at the top right to sign in or create an account.
 
 ### Optional sign-in key
 

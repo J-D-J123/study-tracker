@@ -11,7 +11,6 @@ const elements = {
   showSignupLink: byId('show-signup-link'),
   signupForm: byId('popup-signup-form'),
   loginForm: byId('popup-login-form'),
-  heroHeader: document.querySelector('.header'),
   dashboard: byId('tracker-dashboard'),
   subjectSelect: byId('study-subject'),
   addCourseBtn: byId('add-course-btn'),
@@ -49,7 +48,9 @@ elements.startStopBtn.before(pauseBtn);
 
 async function db(action, args) {
   try {
-    if (window.demoStore) return await window.demoStore.db(action, args);
+    if (window.demoStore && action !== 'login' && action !== 'signup') {
+      return await window.demoStore.db(action, args);
+    }
     return await window.api.db(action, args);
   } catch (error) {
     alert(error.message.replace(/^Error invoking remote method 'db': (Error: )?/, ''));
@@ -65,6 +66,7 @@ async function loadData() {
   currentSessions = rows.reverse().map(row => {
     const start = new Date(row.StartTime.replace(' ', 'T'));
     return {
+      entryId: row.EntryID,
       subject: row.Course,
       task: row.Goal && row.Task === `${row.Course} Study` ? row.Course : row.Task,
       goal: row.Goal,
@@ -198,7 +200,7 @@ function renderRecentSessions(colors) {
     .reverse()
     .slice(0, 5)
     .map(s => `
-      <li class="activity-item">
+      <li><button type="button" class="activity-item activity-details-button" data-entry-id="${s.entryId}" aria-label="View details for ${escapeHtml(s.task)}">
         <div>
           <div class="activity-title">${escapeHtml(s.task)}${s.goal ? ` <span class="goal-tag">${escapeHtml(s.goal)}</span>` : ""}</div>
           <div class="activity-course">
@@ -207,7 +209,7 @@ function renderRecentSessions(colors) {
           </div>
         </div>
         <span class="activity-duration">${formatHoursMins(s.minutes)}</span>
-      </li>`)
+      </button></li>`)
     .join('');
 }
 
@@ -234,7 +236,6 @@ function renderDashboard(animate = true) {
   renderCourseBreakdown(totals, totalMinutes, colors, animate);
   renderRecentSessions(colors);
 
-  elements.heroHeader.style.display = 'none';
   elements.dashboard.style.display = 'block';
 
   if (animate) animateDashboardBars();
@@ -365,11 +366,16 @@ elements.addCourseBtn.addEventListener('click', () => {
 // LOGIN AND SIGNUP
 // ==========================================
 
-async function showStudyDashboard(user) {
+async function showStudyDashboard(user, demo = false) {
   if (activeEntryId) await stopSession();   // save the previous user's timer
 
+  if (!demo) {
+    window.demoStore = null;
+    document.querySelector('.demo-banner')?.remove();
+    document.title = 'Hour Glass';
+  }
   currentUser = user;
-  elements.openLoginBtn.textContent = user.Fname;
+  elements.openLoginBtn.textContent = demo ? 'Log In' : user.Fname;
   elements.loginPopup.style.display = 'none';
 
   await loadData();
