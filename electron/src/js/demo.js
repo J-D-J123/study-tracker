@@ -14,13 +14,35 @@
       { CategoryID: 3, Name: 'Physics', Color: '#d4a373' }
     ];
     let goals = [{ GoalID: 1, CategoryID: 1, Name: 'Project practice', TargetMinutes: 180, StartDate: today, EndDate: null }];
-    let sessions = [1, 2, 3].map((id, index) => {
-      const end = new Date(Date.now() - (index + 1) * 3600000);
-      return { EntryID: id, CategoryID: id, Task: ['Database project', 'Practice integrals', 'Chapter review'][index],
-        StartTime: stamp(new Date(end - (90 - index * 15) * 60000)), EndTime: stamp(end),
-        GoalID: id === 1 ? 1 : null, Notes: ['Review joins next time.', 'Substitution practice.', 'Work and energy.'][index], breaks: [] };
-    });
-    let nextCourse = 4, nextGoal = 2, nextEntry = 4;
+    let sessions = [];
+    for (let daysAgo = 70; daysAgo >= 1; daysAgo--) {
+      // A few days off each week, occasional longer gaps, and exam-week bursts.
+      if ([0, 3].includes((daysAgo + 1) % 7) || [0, 1].includes((daysAgo + 1) % 19)) continue;
+      const examWeek = Math.floor(daysAgo / 7) % 4 === 1;
+      const count = examWeek ? 3 : 1 + (daysAgo + 1) % 2;
+      for (let slot = 0; slot < count; slot++) {
+        const courseId = (daysAgo + slot) % 3 + 1;
+        const start = new Date();
+        start.setDate(start.getDate() - daysAgo);
+        start.setHours(11 + slot * 4, daysAgo * 7 % 60, 0, 0);
+        const minutes = 25 + (17 + daysAgo * 13 + slot * 19) % 65 + (examWeek ? 30 : 0);
+        const end = new Date(start.getTime() + minutes * 60000);
+        const breaks = minutes >= 50 ? [{
+          start: stamp(new Date(start.getTime() + 25 * 60000)),
+          end: stamp(new Date(start.getTime() + (30 + daysAgo % 6) * 60000))
+        }] : [];
+        if (minutes >= 95) breaks.push({
+          start: stamp(new Date(start.getTime() + 70 * 60000)),
+          end: stamp(new Date(start.getTime() + 80 * 60000))
+        });
+        sessions.push({ EntryID: sessions.length + 1, CategoryID: courseId,
+          Task: (examWeek ? ['Database project', 'Exam practice', 'Physics problem set']
+            : ['Review lecture notes', 'Practice integrals', 'Chapter review'])[courseId - 1],
+          StartTime: stamp(start), EndTime: stamp(end), GoalID: null,
+          Notes: examWeek ? 'Exam preparation and project work.' : 'Lecture review and practice problems.', breaks });
+      }
+    }
+    let nextCourse = 4, nextGoal = 2, nextEntry = sessions.length + 1;
     let sharingEnabled = false;
     const getCourse = id => {
       const course = courses.find(c => c.CategoryID === Number(id));
@@ -63,6 +85,17 @@
         courses = courses.filter(c => c.CategoryID !== id);
         sessions = sessions.filter(s => s.CategoryID !== id);
         goals = goals.filter(g => g.CategoryID !== id);
+      },
+      session_details: args => {
+        const session = getSession(args.entry_id);
+        if (!session.EndTime) throw new Error('Finished session not found.');
+        const breaks = session.breaks.map(b => ({ StartTime: b.start, EndTime: b.end,
+          Seconds: Math.max(0, Math.floor((dateOf(b.end || session.EndTime) - dateOf(b.start)) / 1000)) }));
+        return { EntryID: session.EntryID, Task: session.Task, Course: getCourse(session.CategoryID).Name,
+          StartTime: session.StartTime, EndTime: session.EndTime,
+          ElapsedSeconds: Math.floor((dateOf(session.EndTime) - dateOf(session.StartTime)) / 1000),
+          BreakSeconds: breaks.reduce((sum, b) => sum + b.Seconds, 0),
+          Seconds: seconds(session), Breaks: breaks };
       },
       history,
       get_sessions: () => {
@@ -173,15 +206,16 @@
     } };
   }
   if (typeof module !== 'undefined') module.exports = { createDemoStore };
-  if (!root.document || new URLSearchParams(root.location.search).get('demo') !== '1') return;
+  if (!root.document) return;
   root.demoStore = createDemoStore();
-  root.addEventListener('DOMContentLoaded', async () => {
+  root.demoReady = new Promise(resolve => root.addEventListener('DOMContentLoaded', async () => {
     document.title = 'Try Hour Glass';
     const banner = document.createElement('div');
     banner.className = 'demo-banner';
-    banner.innerHTML = '<span>Demo · Try the app with sample data. Changes reset when you leave.</span><button type="button">Reset demo</button><a href="index.html#signup">Create an account</a><a href="index.html">Exit demo</a>';
+    banner.innerHTML = '<span>Demo · Try the app with sample data. Changes reset when you leave.</span><button type="button">Reset demo</button>';
     document.querySelector('.navbar').after(banner);
     banner.querySelector('button').onclick = () => location.reload();
-    await root.showStudyDashboard(root.demoStore.user);
-  });
+    await root.showStudyDashboard(root.demoStore.user, true);
+    resolve();
+  }));
 })(typeof window === 'undefined' ? globalThis : window);

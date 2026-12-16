@@ -36,6 +36,12 @@ another Python executable if needed.
 
 ### On Windows 
 
+1a. Easy Install
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+<!--
 1. Install dependencies
 
 ```powershell
@@ -59,10 +65,18 @@ exit
 $env:HOURGLASS_DB_PASSWORD='your_password'
 npm start
 ```
-
+-->
 
 ### On Mac / Linux
 
+1a. Easy Install
+
+```bash
+chmod +x setup.sh
+./setup.sh
+```
+
+<!--
 1. Install Dependencies
 ```bash 
     npm install 
@@ -84,6 +98,64 @@ npm start
     export HOURGLASS_DB_PASSWORD='your_password'
     npm start
 ```
+-->
+
+## Start after setup
+
+Once setup is complete, use these commands from the `electron` folder for
+everyday launches. The scripts select the virtual environment automatically
+and prompt for your app database password if `HOURGLASS_DB_PASSWORD` is not
+already set. They do not install dependencies or recreate the database.
+Make sure MySQL is running first.
+
+### Windows (PowerShell)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+### macOS / Linux
+
+```bash
+bash start.sh
+```
+
+### Saved sample MySQL database
+
+To automatically create and fill a separate `study_tracker_sample` database,
+run one of these from `electron` (MySQL must be installed and running):
+
+```bash
+# macOS / Linux: first-time sample setup and launch
+bash setup.sh --sample
+# Later launches
+bash start.sh --sample
+```
+
+```powershell
+# Windows: first-time sample setup and launch
+powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Sample
+# Later launches
+powershell -ExecutionPolicy Bypass -File .\start.ps1 -Sample
+```
+
+Setup asks you to choose a password for the separate `hourglass_sample` database
+user. Use that password for later sample launches. Your regular `study_tracker`
+database and its database user are unchanged by sample setup.
+
+Click **Log In** at the top right and enter `alex@example.com` to use saved sample
+data. Other sample accounts are `jordan@example.com` and `sam@example.com`.
+The database includes three courses, goals, and ten weeks of varied study history for
+each account. Changes after signing in are saved in MySQL; the opening demo
+still uses temporary data until you sign in.
+
+Study days vary in length, with days off and busier exam/project weeks.
+Use the month arrows in **History** to browse earlier months; the dashboard shows
+the most recent week. Running sample setup again fills missing sample study days
+without replacing existing sessions. To rebuild only the sample
+database with fresh dates, use `bash setup.sh --sample --reset` or
+`.\setup.ps1 -Sample -Reset`; this asks for confirmation before deleting sample data.
+Run the launch script without the sample option to return to your regular database.
 
 ### Remembering the database connection
 
@@ -99,15 +171,11 @@ Python is running; supply the existing database password using either method abo
 
 ### Interactive demo
 
-Open **Demo** before signing in to try the actual dashboard, timer, courses,
+The app opens directly in the demo so you can try the dashboard, timer, courses,
 History, goals, leaderboard, and profile with sample data. Demo changes stay in
-memory and never reach MySQL. **Reset demo** starts over; **Create an account**
-opens registration in the real app.
+memory and never reach MySQL. **Reset demo** starts over. Use **Log In** at the top right to sign in or create an account.
 
 ### Optional sign-in key
-
-No database changes or migrations are needed. Key registration, expiration, and
-revocation are stored locally in the app’s user-data folder.
 
 Restart the app after upgrading. Select **Save a sign-in key after login or
 registration**, or open your profile and choose **Save a key file**. Choose a new
@@ -116,81 +184,10 @@ and checks it at launch. If a drive's location changes, use **Sign in with a key
 file** to select it again.
 
 Keys use the operating system's secure storage and work with the original
-computer/system account. Linux requires an unlocked supported keyring; the
-plaintext fallback is refused. The key contains a random credential, and the device stores its SHA-256 hash. After local key validation, the app uses
-the existing email login to load the account. Keys expire after 90 days. Profile settings
+computer/system account. Keys expire after 90 days. Profile settings
 can revoke keys registered on this device, including a lost USB key. Logging out disables automatic
 sign-in until a key is selected again. Disconnecting a drive does not end an
 already-open session.
-
-The existing email-only login remains unchanged. Device keys add convenience;
-they do not replace the need for stronger account verification in a deployed app.
-
-### leaderbaord sharing and automatic sync
-
-Publishing now follows this path:
-
-```text
-Local MySQL → desktop Python sender → https://74.208.19.56:8443 → Supabase
-```
-
-Accounts, authentication, courses, sessions, breaks and study history stay in
-local MySQL. The server hosts only an authenticated publishing relay. It runs as
-`hourglass-relay.service`, starts on boot and keeps the Supabase secret key in
-`/etc/hourglass-relay/relay.env`. The SSH root password is not stored in the
-application, deployment files or configuration.
-
-Restart Hour Glass completely after this update. The app starts its small Python
-sender when `electron/.env.relay` is configured. In **leaderbaord** or profile
-settings, enable **Share my study time** to publish your existing completed study
-time. Ending, correcting or deleting a session queues updated totals in the same
-MySQL transaction. Profile renames and shared course deletion also queue updates.
-The sender checks the queue every five seconds and retries failures. **Sync now**
-queues a retry; it never bypasses consent. Opt-out queues public profile removal
-without deleting study history. The app/sender must be running with internet
-access to deliver new updates and removals; the relay cannot read local MySQL
-while the desktop is offline.
-
-The sender calculates totals from MySQL, subtracts breaks, excludes running
-sessions and clips cross-week sessions and breaks at Monday 00:00 UTC. It sends
-only a public UUID, first name and last initial, aggregate study times, consent,
-week and revision. No email, birthdate, phone, courses or individual sessions are
-sent. The relay validates payloads, enforces publisher ownership, rejects stale
-revisions and restricts Supabase writes to its server-side key. Because MySQL is
-local, a modified client or database can falsify its own totals; this relay is
-not an independent anti-cheating authority. The existing email-only local login
-is unchanged.
-
-`electron/.env` contains only the public Supabase read configuration. The
-Git-ignored, owner-readable `electron/.env.relay` contains the relay URL and a
-limited credential for this desktop. The public certificate at
-`electron/certs/relay.pem` verifies the IP-based HTTPS endpoint; TLS verification
-is never disabled. The old local `.env.publisher` secret file has been removed.
-Do not distribute this desktop's relay credential to other installations: use
-[server/README.md](server/README.md) to provision separate publishers.
-
-The deployed server keeps only hashed publisher credentials, profile ownership,
-revision/week metadata and payload hashes in SQLite. Supabase continues to store
-the public profiles. The server's existing applications and database services
-are unchanged. Public leaderboard reads continue directly through Supabase RLS.
-
-For a fresh MySQL setup, use `phase3.sql`. For an existing installation missing
-these fields, apply `migrations/001_leaderboard_opt_in.sql` followed by
-`migrations/002_leaderboard_sync.sql` using an administrator. These migrations
-preserve history and never opt users in automatically. Both are already applied
-to this local database; the relay change needs no additional MySQL migration.
-
-Existing MySQL DATETIME values use the local study clock. The sender defaults to
-`America/Chicago`, matching the inspected database's CST clock. Set
-`HOURGLASS_STUDY_TIMEZONE` if stored dates use another timezone. On platforms
-without IANA timezone data, install `tzdata` in the Python environment.
-
-Schema-only inspection:
-
-```bash
-# From electron:
-.venv/bin/python backend/export_schema.py > /tmp/hourglass-active-schema.sql
-```
 
 Checks:
 

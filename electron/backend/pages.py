@@ -185,3 +185,32 @@ def update_session_end(cur, user_id, entry_id, end_time):
 
 
 ACTIONS["update_session_end"] = update_session_end
+
+
+def session_details(cur, user_id, entry_id):
+    """Return a finished session and its breaks, scoped to its owner."""
+    cur.execute(
+        """SELECT e.EntryID, a.Name AS Task, c.Name AS Course,
+                  e.StartTime, e.EndTime
+           FROM ENTRY e JOIN ACTIVITY a ON a.ActivityID = e.ActivityID
+           JOIN CATEGORY c ON c.CategoryID = a.CategoryID
+           WHERE e.EntryID = %s AND e.UserID = %s AND e.EndTime IS NOT NULL""",
+        (entry_id, user_id))
+    session = cur.fetchone()
+    if not session:
+        raise ValueError("Finished session not found.")
+    cur.execute(
+        """SELECT StartTime, EndTime FROM BREAK
+           WHERE EntryID = %s ORDER BY StartTime, BreakID""", (entry_id,))
+    breaks = cur.fetchall()
+    elapsed = int((session["EndTime"] - session["StartTime"]).total_seconds())
+    for pause in breaks:
+        start = max(pause["StartTime"], session["StartTime"])
+        end = min(pause["EndTime"] or session["EndTime"], session["EndTime"])
+        pause["Seconds"] = max(0, int((end - start).total_seconds()))
+    paused = sum(pause["Seconds"] for pause in breaks)
+    return {**session, "ElapsedSeconds": elapsed, "BreakSeconds": paused,
+            "Seconds": max(0, elapsed - paused), "Breaks": breaks}
+
+
+ACTIONS["session_details"] = session_details

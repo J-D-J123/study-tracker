@@ -49,7 +49,7 @@ def connect():
         settings = database_settings()
         try:
             db = mysql.connector.connect(
-                **settings, database="study_tracker", connection_timeout=5)
+                **settings, database=os.getenv("HOURGLASS_DB_NAME", "study_tracker"), connection_timeout=5)
         except mysql.connector.Error as error:
             if error.errno == 1045:
                 reason = ("No database password was supplied." if not settings["password"]

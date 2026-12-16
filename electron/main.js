@@ -134,14 +134,14 @@ function databaseRequest(action, args = {}) { return new Promise((resolve, rejec
 function requireAppSender(event) {
   const url = new URL(event.senderFrame.url);
   if (event.senderFrame !== event.sender.mainFrame || url.protocol !== 'file:'
-    || fileURLToPath(url) !== path.join(__dirname, 'src/html/index.html') || url.searchParams.has('demo')) {
+    || fileURLToPath(url) !== path.join(__dirname, 'src/html/index.html')) {
     throw new Error('This action is only available in the signed-in application.');
   }
 }
 
 const userActions = new Set(['get_sessions', 'get_active_session', 'start_session', 'pause_session', 'resume_session',
   'stop_session', 'list_goals', 'add_goal', 'delete_goal', 'set_goal', 'get_profile',
-  'update_profile', 'history', 'save_note', 'rename_session', 'delete_session', 'update_session_end',
+  'update_profile', 'session_details', 'history', 'save_note', 'rename_session', 'delete_session', 'update_session_end',
   'get_leaderboard_status', 'enable_leaderboard', 'disable_leaderboard', 'sync_leaderboard',
   'get_user_rank']);
 const sharedActions = new Set(['list_courses', 'add_course', 'rename_course', 'update_course_color',

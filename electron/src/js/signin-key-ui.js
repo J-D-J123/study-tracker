@@ -1,5 +1,4 @@
 (() => {
-  if (window.demoStore) return;
   const status = document.getElementById('signin-key-status');
   const choose = document.getElementById('choose-signin-key');
   const cleanError = error => error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -53,6 +52,7 @@
   };
 
   window.addEventListener('DOMContentLoaded', async () => {
+    await window.demoReady;
     if (location.hash === '#signup') {
       elements.loginPopup.style.display = 'flex';
       elements.signupForm.style.display = 'flex';
