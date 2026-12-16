@@ -25,7 +25,14 @@ The application allows users to log how much time they spend on specific activit
 The schema is designed around several functional requirements. First, users must be able to record a study session, including pausing it to take a break and resuming it later if the user chooses to. Second, users can label each session with what they studied so they can look back and see how their time was spent and on what material. Finally, users can set goals, such as preparing for an upcoming exam or studying a certain number of hours each day.  
 
 ## Setup 
-Run these from the 'electron' folder
+`phase3.sql` is for a fresh installation only. It does not reset an existing
+database. Do not source it as an upgrade script.
+
+Run these from the 'electron' folder. `npm start` automatically starts the Python
+backend using this folder's `.venv` when available and waits for a successful
+database connection before opening the app. Startup failures show an error
+instead of opening an unusable dashboard. You can set `HOURGLASS_PYTHON` to
+another Python executable if needed.
 
 ### On Windows 
 
@@ -62,7 +69,7 @@ npm start
 
 ### On Mac / Linux
 
-1a. Easy Install 
+1a. Easy Install
 
 ```bash
 chmod +x setup.sh
@@ -74,7 +81,7 @@ chmod +x setup.sh
 ```bash 
     npm install 
     python3 -m venv .venv 
-    .venv/bin/pip install mysql-connector python
+    .venv/bin/pip install mysql-connector-python
 ```
 
 2. Open MySQL with 'sudo mysql', then switch the 'password' phrase and replace with your own custom password. 
@@ -149,6 +156,18 @@ without replacing existing sessions. To rebuild only the sample
 database with fresh dates, use `bash setup.sh --sample --reset` or
 `.\setup.ps1 -Sample -Reset`; this asks for confirmation before deleting sample data.
 Run the launch script without the sample option to return to your regular database.
+
+### Remembering the database connection
+
+For launches without a terminal environment, copy `electron/db-config.example.json`
+to `electron/db-config.json` and enter your MySQL `hourglass` account's password
+in the `password` field. This local file is ignored by Git and contains the
+password in plain text; keep it private. Environment variables
+`HOURGLASS_DB_HOST`, `HOURGLASS_DB_USER`, and `HOURGLASS_DB_PASSWORD` take precedence.
+Restart the app after changing the configuration.
+
+An error saying `using password: NO` means no password was provided to MySQL.
+Python is running; supply the existing database password using either method above.
 
 ### Interactive demo
 

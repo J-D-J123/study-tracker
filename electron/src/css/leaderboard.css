@@ -1,0 +1,19 @@
+.card.leaderboard-card { padding: 18px 20px; border: 2px solid #a3b18a; border-radius: 10px; }
+.leaderboard-card h2 { font-size: 24px; margin: 0 0 12px; }
+#leaderboard-results table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+#leaderboard-results td { padding: 8px 4px; border-bottom: 1px solid #dad7cd; vertical-align: middle; }
+#leaderboard-results td:first-child { width: 42px; }
+#leaderboard-results td:nth-child(3) { width: 100px; text-align: right; }
+#leaderboard-results td:last-child { width: 80px; text-align: right; }
+#leaderboard-results tr.me { background: #eef1e8; font-weight: bold; }
+.leaderboard-name { overflow-wrap: anywhere; }
+.leaderboard-hours { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#leaderboard-results .study-trend { min-width: 64px; padding: 4px 7px; border-radius: 5px; font-size: 12px; }
+.leaderboard-message { margin: 0; padding: 8px 4px; }
+.leaderboard-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 480px) {
+  .card.leaderboard-card { padding: 16px 12px; }
+  .leaderboard-card h2 { font-size: 22px; }
+  #leaderboard-results td:first-child { width: 24px; }
+  #leaderboard-results td:nth-child(3) { width: 78px; }
+}

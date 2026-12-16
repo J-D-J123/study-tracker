@@ -16,13 +16,15 @@
 --      and topic tags (ON DELETE CASCADE).
 -- ----
 
-DROP DATABASE IF EXISTS study_tracker; 
-CREATE DATABASE study_tracker; 
+-- Fresh installation only. Never drop an existing database here.
+-- For an existing installation, apply the reviewed migrations instead.
+CREATE DATABASE IF NOT EXISTS study_tracker;
 USE study_tracker; 
 
 -- ---
 -- TABLES 
 -- --
+
 
 CREATE TABLE USERS (
 
@@ -30,10 +32,27 @@ CREATE TABLE USERS (
     Fname       VARCHAR(20) NOT NULL, 
     Lname       VARCHAR(20) NOT NULL, 
     Email       VARCHAR(50) NOT NULL UNIQUE, 
-    Birthdate   DATE NOT NULL, 
-    
-    -- primary keys
+    Birthdate   DATE NOT NULL,
+
+    -- Public leaderboard participation requires explicit consent.
+    LeaderboardOptIn BOOLEAN NOT NULL DEFAULT FALSE,
+
+    -- primary key
     PRIMARY KEY (UserID)
+);
+
+
+CREATE TABLE LEADERBOARD_SYNC (
+    UserID INT NOT NULL,
+    PublicID CHAR(36) NOT NULL UNIQUE,
+    Revision BIGINT NOT NULL DEFAULT 1,
+    SyncedRevision BIGINT NOT NULL DEFAULT 0,
+    SyncedOptIn BOOLEAN NOT NULL DEFAULT FALSE,
+    WeekStart DATE NULL,
+    LastSyncedAt DATETIME NULL,
+    LastError VARCHAR(255) NULL,
+    PRIMARY KEY (UserID),
+    FOREIGN KEY (UserID) REFERENCES USERS (UserID) ON DELETE CASCADE
 );
 
 CREATE TABLE USERPHONE (
@@ -67,7 +86,7 @@ CREATE TABLE ACTIVITY (
     
     -- keys relations
     PRIMARY KEY (ActivityID), 
-    Foreign KEY (CategoryID) REFERENCES CATEGORY (CategoryID) 
+    FOREIGN KEY (CategoryID) REFERENCES CATEGORY (CategoryID) 
 
 );
 
@@ -79,7 +98,7 @@ CREATE TABLE GOAL (
     Name            VARCHAR(50) NULL,
     TargetMinutes   INT NOT NULL CHECK (TargetMinutes > 0 ), 
     StartDate       DATE NOT NULL, 
-    EndDate         DATE NULL, 
+    EndDate         DATE NULL,
 
     -- keys relations
     PRIMARY KEY (GoalID), 

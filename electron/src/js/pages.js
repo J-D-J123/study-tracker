@@ -37,6 +37,18 @@
   const formData = form => Object.fromEntries(new FormData(form));
 
   async function show(render) {
+    const activeLink = new Map([
+      [goalsPage, goalsLink],
+      [friendsPage, friendsLink],
+      [historyPage, historyLink],
+      [coursesPage, coursesLink],
+      [profilePage, elements.openLoginBtn],
+      [null, document.querySelector('.logo-link')]
+    ]).get(render);
+    document.querySelectorAll('.navbar a').forEach(link => {
+      if (link === activeLink) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
     view.style.display = render ? 'block' : 'none';
     elements.dashboard.style.display = render ? 'none' : 'block';
     if (render) await render();
@@ -88,23 +100,109 @@
     });
   }
 
+  const leaderboardCall = (action, args = {}) => window.demoStore
+    ? window.demoStore.db(action, args) : window.api.db(action, args);
+
+  async function mountSharing(container, onSynced = () => {}) {
+    container.innerHTML = `<label style="display:flex;flex-direction:row;align-items:center;gap:8px">
+      <input type="checkbox" disabled> Share my study time</label>
+      <p>Allow other Hour Glass users to see your display name and total study time.</p>
+      <p role="status" aria-live="polite">Loading sharing settings…</p>
+      <button type="button" disabled>Sync now</button>`;
+    const toggle = container.querySelector('input');
+    const status = container.querySelector('[role="status"]');
+    const retry = container.querySelector('button');
+    let busy = false, previousSync;
+    function draw(state) {
+      toggle.checked = !!state.Enabled;
+      toggle.disabled = !state.Available || busy;
+      retry.disabled = !state.Available || busy || (!state.Enabled && !state.Pending);
+      status.textContent = !state.Available ? state.Message
+        : state.LastError ? state.LastError
+        : state.Pending ? (state.Enabled
+          ? 'Sharing is on. Waiting for the sync worker to publish your study time.'
+          : 'Sharing is off. Public profile removal is pending; the worker will retry until it succeeds.')
+        : state.Enabled ? 'Your study time is synced.' : 'Sharing is off.';
+      if (previousSync !== undefined && previousSync !== state.LastSyncedAt) onSynced();
+      previousSync = state.LastSyncedAt;
+    }
+    async function refresh() {
+      if (busy || !container.isConnected) return;
+      try { draw(await leaderboardCall('get_leaderboard_status')); }
+      catch (error) { status.textContent = error.message; }
+    }
+    async function save(action) {
+      busy = true; toggle.disabled = true; retry.disabled = true;
+      try { draw(await leaderboardCall(action)); onSynced(); }
+      catch (error) {
+        status.textContent = error.message;
+        if (action !== 'sync_leaderboard') toggle.checked = !toggle.checked;
+      } finally {
+        busy = false; toggle.disabled = false; retry.disabled = false;
+      }
+    }
+    toggle.onchange = () => save(toggle.checked ? 'enable_leaderboard' : 'disable_leaderboard');
+    retry.onclick = () => save('sync_leaderboard');
+    await refresh();
+    const timer = setInterval(() => {
+      if (!container.isConnected) { clearInterval(timer); return; }
+      refresh();
+    }, 5000);
+  }
+
   async function friendsPage() {
-    const rows = await db('leaderboard');
-    const trendBadge = row => {
-      const trend = studyTrend(row.Seconds, row.PreviousSeconds);
-      return `<span class="study-trend ${trend.direction}" title="${escapeHtml(trend.description)}" aria-label="${escapeHtml(trend.description)}"><span aria-hidden="true">${trend.symbol} ${trend.label}</span></span>`;
-    };
-    view.innerHTML = `
-      <div class="card">
-        <h2>Leaderboard, last 7 days</h2>
-        <table>${rows.map((row, i) => `
-          <tr class="${row.UserID === currentUser.UserID ? 'me' : ''}">
-            <td>${i + 1}</td>
-            <td>${escapeHtml(`${row.Fname} ${row.Initial}.`)}</td>
-            <td><div class="leaderboard-time">${time(row.Seconds)} ${trendBadge(row)}</div></td>
-          </tr>`).join('')}
-        </table>
-      </div>`;
+    view.innerHTML = `<div class="card leaderboard-card">
+      <h2 id="leaderboard-title">Leaderboard, this week</h2>
+      <div id="leaderboard-results" aria-live="polite"></div>
+    </div>`;
+    const results = view.querySelector('#leaderboard-results');
+    const period = 'weekly';
+    let request = 0, lastSynced, checking = false;
+    async function refresh(background = false) {
+      const version = ++request;
+      if (!background) results.innerHTML = '<p class="leaderboard-message" role="status">Loading rankings…</p>';
+      try {
+        const [rows, state] = await Promise.all([
+          leaderboardCall('get_leaderboard', { period }),
+          leaderboardCall('get_leaderboard_status')
+        ]);
+        if (version !== request || !results.isConnected) return;
+        lastSynced = state.LastSyncedAt;
+        results.innerHTML = rows.length ? `<table aria-labelledby="leaderboard-title">
+          <thead class="leaderboard-sr-only"><tr><th scope="col">Rank</th><th scope="col">Name</th>
+            <th scope="col">Study time</th><th scope="col">Change from last week</th></tr></thead>
+          <tbody>${rows.map((row, i) => {
+            const isMe = state.Enabled && row.PublicID === state.PublicID;
+            const trend = studyTrend(row.CurrentWeekSeconds, row.PreviousWeekSeconds, 'last week');
+            return `<tr class="${isMe ? 'me' : ''}">
+              <td>${i + 1}</td>
+              <td class="leaderboard-name">${escapeHtml(row.DisplayName)}</td>
+              <td class="leaderboard-hours">${formatStopwatch(Math.floor(row.Seconds))}</td>
+              <td><span class="study-trend ${trend.direction}" title="${escapeHtml(trend.description)}"><span aria-hidden="true">${trend.symbol}</span> ${trend.label}</span></td>
+            </tr>`;
+          }).join('')}</tbody></table>`
+          : '<p class="leaderboard-message">No shared study time yet. Your next session could start the list.</p>';
+      } catch (error) {
+        if (version !== request || !results.isConnected) return;
+        if (background) return; // Keep the last successful table during a transient failure.
+        const message = /Unknown action/.test(error.message || '')
+          ? 'Quit Hour Glass completely and reopen it to load this update.'
+          : error.message || 'Could not load leaderboard.';
+        results.innerHTML = `<p class="leaderboard-message" role="alert">${escapeHtml(message)}</p><button type="button">Retry</button>`;
+        results.querySelector('button').onclick = () => refresh();
+      }
+    }
+    await refresh();
+    const timer = setInterval(async () => {
+      if (!results.isConnected || view.style.display === 'none') { clearInterval(timer); return; }
+      if (checking) return;
+      checking = true;
+      try {
+        const state = await leaderboardCall('get_leaderboard_status');
+        if (lastSynced !== state.LastSyncedAt) await refresh(true);
+      } catch { /* Keep existing rankings while reconnecting. */ }
+      finally { checking = false; }
+    }, 5000);
   }
 
   async function profilePage() {
@@ -124,6 +222,7 @@
           <button>Save</button>
         </form>
       </div>
+      <div class="card"><h2>Leaderboard sharing</h2><div id="profile-sharing"></div></div>
       <div class="card">
         <button id="back-btn">Back to dashboard</button>
         <button id="logout-btn">Log out</button>
@@ -137,6 +236,7 @@
       elements.openLoginBtn.textContent = currentUser.Fname;
       await profilePage();
     });
+    await mountSharing(view.querySelector('#profile-sharing'));
     view.querySelector('#back-btn').onclick = () => show(null);
     window.mountSignInKeys?.(view.querySelector('#back-btn').closest('.card'));
     view.querySelector('#logout-btn').onclick = async () => {
@@ -407,7 +507,7 @@ async function coursesPage() {
   window.showStudyDashboard = async (user, demo = false) => {
     await originalShow(user, demo);
     goalsLink.textContent = 'Goals';
-    friendsLink.textContent = 'Friends';
+    friendsLink.textContent = 'Leaderboard';
     historyLink.style.display = '';
     coursesLink.style.display = '';
     await show(null);

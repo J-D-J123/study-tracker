@@ -43,6 +43,7 @@
       }
     }
     let nextCourse = 4, nextGoal = 2, nextEntry = sessions.length + 1;
+    let sharingEnabled = false;
     const getCourse = id => {
       const course = courses.find(c => c.CategoryID === Number(id));
       if (!course) throw new Error('Course not found.');
@@ -101,7 +102,15 @@
         const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - 6);
         return history().filter(s => dateOf(s.StartTime) >= start);
       },
+      get_active_session: () => {
+        const session = sessions.find(s => !s.EndTime);
+        return session ? { ...session, Course: getCourse(session.CategoryID).Name,
+          Paused: session.breaks.some(b => !b.end),
+          Seconds: seconds({ ...session, EndTime: stamp(new Date()) }) } : null;
+      },
       start_session: args => {
+        const active = actions.get_active_session();
+        if (active) return active.EntryID;
         const id = nextEntry++;
         getCourse(args.category_id);
         sessions.push({ EntryID: id, CategoryID: Number(args.category_id), Task: name(args.task),
@@ -155,6 +164,36 @@
       },
       get_profile: () => ({ ...user, Sessions: finished().length, Seconds: finished().reduce((sum, s) => sum + seconds(s), 0) }),
       update_profile: args => { user.Fname = name(args.fname); user.Lname = name(args.lname); user.Phones = args.phones.trim(); },
+      get_leaderboard_status: () => ({Available: true, Enabled: sharingEnabled,
+        Pending: false, PublicID: 'demo-1', LastSyncedAt: null}),
+      enable_leaderboard: () => { sharingEnabled = true; return actions.get_leaderboard_status(); },
+      disable_leaderboard: () => { sharingEnabled = false; return actions.get_leaderboard_status(); },
+      sync_leaderboard: () => actions.get_leaderboard_status(),
+      get_user_rank: args => {
+        const rows = actions.get_leaderboard(args);
+        const index = rows.findIndex(row => row.PublicID === 'demo-1');
+        return index < 0 ? null : {Rank: index + 1, Seconds: rows[index].Seconds};
+      },
+      get_leaderboard: (args = {}) => {
+        const now = new Date();
+        const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+        let ownSeconds = 0;
+        for (const session of finished()) {
+          if (args.period !== 'weekly') { ownSeconds += seconds(session); continue; }
+          const start = Math.max(dateOf(session.StartTime), monday);
+          const end = +dateOf(session.EndTime);
+          const breaks = session.breaks.reduce((sum, b) => sum + Math.max(0,
+            Math.min(dateOf(b.end || session.EndTime), end) - Math.max(dateOf(b.start), start)), 0);
+          ownSeconds += Math.max(0, (end - start - breaks) / 1000);
+        }
+        const rows = [
+          {PublicID: 'demo-2', DisplayName: 'Jordan L.', Seconds: 9000},
+          {PublicID: 'demo-3', DisplayName: 'Sam R.', Seconds: 5400}
+        ];
+        if (sharingEnabled) rows.push({PublicID: 'demo-1', DisplayName: `${user.Fname} ${user.Lname[0]}.`, Seconds: ownSeconds});
+        return rows.sort((a, b) => b.Seconds - a.Seconds || a.PublicID.localeCompare(b.PublicID));
+      },
       leaderboard: () => [
         { UserID: 1, Fname: user.Fname, Initial: user.Lname[0], Seconds: actions.get_sessions().reduce((sum, s) => sum + s.Seconds, 0), PreviousSeconds: 10800 },
         { UserID: 2, Fname: 'Jordan', Initial: 'L', Seconds: 9000, PreviousSeconds: 12000 },

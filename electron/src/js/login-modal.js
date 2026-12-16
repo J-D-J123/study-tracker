@@ -157,12 +157,17 @@ function renderWeeklyChart(colors, animate) {
   const max = Math.max(...days.map(d => sumMinutes(d.sessions)), 60);
 
   byId('weekly-bars').innerHTML = days.map(({ day, sessions }) => {
-    const segments = sessions.map(s => {
-      const height = Math.max(4, Math.round((s.minutes / max) * 155));
+    const courseMinutes = new Map();
+    sessions.forEach(({ subject, minutes }) => {
+      courseMinutes.set(subject, (courseMinutes.get(subject) || 0) + minutes);
+    });
+    const segments = Object.keys(colors).filter(subject => courseMinutes.get(subject) > 0).map(subject => {
+      const minutes = courseMinutes.get(subject);
+      const height = (minutes / max) * 155;
       return `
         <div class="bar-segment" data-target-height="${height}px"
-          style="height: ${animate ? 0 : height}px; background: ${colors[s.subject]};"
-          title="${escapeHtml(`${s.subject} (${s.task}): ${formatHoursMins(s.minutes)}`)}"></div>`;
+          style="height: ${animate ? 0 : height}px; background: ${colors[subject]};"
+          title="${escapeHtml(`${subject}: ${formatHoursMins(minutes)}`)}"></div>`;
     }).join('');
 
     return `
@@ -245,7 +250,27 @@ function renderDashboard(animate = true) {
 // STOPWATCH
 // ==========================================
 
+async function restoreActiveSession() {
+  const active = await db('get_active_session', { user_id: currentUser.UserID });
+  clearInterval(stopwatchInterval);
+  activeEntryId = active?.EntryID ?? null;
+  runningSince = null;
+  bankedMs = Math.max(0, Number(active?.Seconds || 0)) * 1000;
+  elements.timerDisplay.textContent = formatStopwatch(Math.floor(bankedMs / 1000));
+  elements.startStopBtn.textContent = active ? 'STOP' : 'START';
+  elements.startStopBtn.classList.toggle('is-running', !!active);
+  pauseBtn.style.display = active ? '' : 'none';
+  if (active) {
+    elements.subjectSelect.value = active.Course;
+    updateCourseBorder(getCourseColorMap());
+    elements.taskInput.value = active.Task;
+    setPauseIcon(!!active.Paused);
+    if (!active.Paused) runClock();
+  }
+}
+
 function runClock() {
+  clearInterval(stopwatchInterval);
   runningSince = Date.now();
   stopwatchInterval = setInterval(() => {
     const ms = bankedMs + Date.now() - runningSince;
@@ -286,13 +311,7 @@ async function startSession() {
     task: elements.taskInput.value.trim() || `${course.Name} Study`
   });
 
-  bankedMs = 0;
-  runClock();
-  setPauseIcon(false);
-  pauseBtn.style.display = '';
-
-  elements.startStopBtn.textContent = 'STOP';
-  elements.startStopBtn.classList.add('is-running');
+  await restoreActiveSession();
 }
 
 async function stopSession() {
@@ -367,7 +386,9 @@ elements.addCourseBtn.addEventListener('click', () => {
 // ==========================================
 
 async function showStudyDashboard(user, demo = false) {
-  if (activeEntryId) await stopSession();   // save the previous user's timer
+  // Only finish temporary demo work; saved timers survive account changes.
+  if (window.demoStore && activeEntryId) await stopSession();
+  clearInterval(stopwatchInterval);
 
   if (!demo) {
     window.demoStore = null;
@@ -376,10 +397,12 @@ async function showStudyDashboard(user, demo = false) {
   }
   currentUser = user;
   elements.openLoginBtn.textContent = demo ? 'Log In' : user.Fname;
+  byId('nav-course-controls').hidden = false;
   elements.loginPopup.style.display = 'none';
 
   await loadData();
   renderDashboard(true);
+  await restoreActiveSession();
 }
 
 elements.openLoginBtn.addEventListener('click', event => {
