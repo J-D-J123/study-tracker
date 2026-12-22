@@ -63,7 +63,7 @@ def sync_leaderboard(cur, user_id):
 def queue_after_action(cur, action, args, result):
     """Called inside the same transaction as the study change, before commit."""
     if action not in ('stop_session', 'delete_session', 'update_session_end',
-                      'update_profile', 'delete_course'):
+                      'update_profile', 'delete_course', 'import_study_backup'):
         return
     if action == 'stop_session' and not result:
         return

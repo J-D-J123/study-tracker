@@ -329,6 +329,8 @@ ACTIONS = {f.__name__: f for f in (
 
 import pages
 ACTIONS.update(pages.ACTIONS)
+import study_backup
+ACTIONS.update(study_backup.ACTIONS)
 from supabase_leaderboard import get_leaderboard, get_user_rank
 ACTIONS.update(get_leaderboard=get_leaderboard, leaderboard=get_leaderboard, get_user_rank=get_user_rank)
 import leaderboard_sync

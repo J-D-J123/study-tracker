@@ -37,6 +37,8 @@
   const formData = form => Object.fromEntries(new FormData(form));
 
   async function show(render) {
+    document.documentElement.classList.toggle('dashboard-home', !render);
+    window.scrollTo(0, 0);
     const activeLink = new Map([
       [goalsPage, goalsLink],
       [friendsPage, friendsLink],
@@ -205,6 +207,46 @@
     }, 5000);
   }
 
+  function askBackupPassword(action) {
+    const exporting = action === 'export';
+    const modal = document.createElement('dialog');
+    modal.className = 'card';
+    modal.setAttribute('aria-labelledby', 'backup-password-title');
+    modal.style.maxWidth = '440px';
+    modal.innerHTML = `<h2 id="backup-password-title">${exporting ? 'Protect your backup' : 'Unlock your backup'}</h2>
+      <p>${exporting ? 'Choose a separate backup password of at least 12 characters. You will need it to import this file. A forgotten password cannot be recovered.' : 'Enter the password you chose when exporting this backup.'}</p>
+      <form style="display:block">
+        <label>Backup password <input name="password" type="password" minlength="${exporting ? 12 : 1}" maxlength="1024" autocomplete="${exporting ? 'new-password' : 'off'}" required autofocus></label>
+        ${exporting ? '<label style="margin-top:12px">Confirm password <input name="confirm" type="password" autocomplete="new-password" required></label>' : ''}
+        <p role="status"></p>
+        <button type="button" data-cancel>Cancel</button>
+        <button type="submit">${exporting ? 'Choose save location' : 'Choose backup file'}</button>
+      </form>`;
+    document.body.append(modal);
+    return new Promise(resolve => {
+      let value = null;
+      const form = modal.querySelector('form');
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const password = form.elements.namedItem('password').value;
+        if (exporting && password !== form.elements.namedItem('confirm').value) {
+          modal.querySelector('[role="status"]').textContent = 'The passwords do not match.';
+          return;
+        }
+        value = password;
+        modal.close();
+      });
+      modal.querySelector('[data-cancel]').onclick = () => modal.close();
+      modal.addEventListener('close', () => {
+        form.reset();
+        modal.remove();
+        resolve(value);
+        value = null;
+      }, { once: true });
+      modal.showModal();
+    });
+  }
+
   async function profilePage() {
     const p = await db('get_profile', mine());
     view.innerHTML = `
@@ -221,6 +263,16 @@
           <label>Phone(s) <input name="phones" value="${escapeHtml(p.Phones)}"></label>
           <button>Save</button>
         </form>
+        <div id="font-settings"></div>
+      </div>
+      <div class="card">
+        <h2>Study data backup</h2>
+        <p>Export your courses used in goals or sessions, goals, sessions, breaks, notes, and topic tags.
+          Import a backup to add missing study data to this account. Matching records are skipped.</p>
+        <p>Your login, database password, and sharing settings are not included. Files are encrypted with a backup password you choose. Keep that password to restore your data on this or another computer.</p>
+        <button type="button" data-backup="export" ${window.demoStore ? 'disabled' : ''}>Export my study data</button>
+        <button type="button" data-backup="import" ${window.demoStore ? 'disabled' : ''}>Import study data</button>
+        <p id="backup-status" role="status" aria-live="polite">${window.demoStore ? 'Sign in to export or import saved study data.' : 'Stop any running timer before exporting or importing.'}</p>
       </div>
       <div class="card"><h2>Leaderboard sharing</h2><div id="profile-sharing"></div></div>
       <div class="card">
@@ -236,6 +288,32 @@
       elements.openLoginBtn.textContent = currentUser.Fname;
       await profilePage();
     });
+    if (!window.demoStore) window.userFonts.mount(view.querySelector('#font-settings'));
+    const backupButtons = [...view.querySelectorAll('[data-backup]')];
+    const backupStatus = view.querySelector('#backup-status');
+    backupButtons.forEach(button => button.addEventListener('click', async () => {
+      if (window.demoStore) return;
+      if (activeEntryId) { backupStatus.textContent = 'Stop your running timer first, then try again.'; return; }
+      backupButtons.forEach(b => { b.disabled = true; });
+      backupStatus.textContent = 'Opening backup…';
+      try {
+        let password = await askBackupPassword(button.dataset.backup);
+        if (password === null) { backupStatus.textContent = 'Canceled. Your study data is unchanged.'; return; }
+        let result;
+        try { result = await window.api.studyBackup(button.dataset.backup, password); }
+        finally { password = null; }
+        if (result.canceled) { backupStatus.textContent = 'Canceled. Your study data is unchanged.'; return; }
+        if (button.dataset.backup === 'import') {
+          await loadData();
+          await profilePage();
+          view.querySelector('#backup-status').textContent = `Imported ${result.imported} sessions; skipped ${result.skipped} matching sessions.`;
+        } else {
+          backupStatus.textContent = `Exported ${result.exported} sessions. Your backup file is ready.`;
+        }
+      } catch (error) {
+        backupStatus.textContent = error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+      } finally { backupButtons.forEach(b => { b.disabled = false; }); }
+    }));
     await mountSharing(view.querySelector('#profile-sharing'));
     view.querySelector('#back-btn').onclick = () => show(null);
     window.mountSignInKeys?.(view.querySelector('#back-btn').closest('.card'));

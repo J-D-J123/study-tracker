@@ -47,7 +47,7 @@
 }
 
 .timer-clock {
-  font-family: monospace;
+  font-family: var(--timer-font, monospace);
   font-size: 20px;
   font-weight: bold;
   min-width: 72px;
@@ -148,7 +148,7 @@
   font-size: 11px;
   color: #555;
   margin-bottom: 6px;
-  font-family: monospace;
+  font-family: var(--timer-font, monospace);
 }
 
 .bar-stack {
@@ -281,7 +281,7 @@
 }
 
 .activity-duration {
-  font-family: monospace;
+  font-family: var(--timer-font, monospace);
   font-size: 13px;
   color: #2d4a36;
   font-weight: 600;
@@ -391,7 +391,7 @@
 }
 
 .tracker-live-clock {
-  font-family: monospace;
+  font-family: var(--timer-font, monospace);
   font-size: 20px;
   font-weight: 700;
   color: #2d4a36;
@@ -597,3 +597,58 @@
 .session-details-summary dd { margin: 0; text-align: right; }
 .session-break-list { padding-left: 22px; }
 .session-break-list li { padding: 8px 0; line-height: 1.5; }
+
+/* Keep the home dashboard inside the window; other pages keep normal scrolling. */
+html.dashboard-home,
+.dashboard-home body {
+  height: 100%;
+  overflow: hidden;
+}
+.dashboard-home body {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.dashboard-home .navbar,
+.dashboard-home .demo-banner { flex-shrink: 0; }
+.dashboard-home .dashboard-wrapper {
+  box-sizing: border-box;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  margin: 16px auto;
+  padding: 0 20px;
+  display: flex !important;
+  flex-direction: column;
+}
+.dashboard-home .clockify-tracker-bar { flex-shrink: 0; margin-bottom: 14px; }
+.dashboard-home .dash-grid { flex: 1; min-height: 0; }
+.dashboard-home .dash-main-card,
+.dashboard-home .dash-side-card {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dashboard-home .summary-strip,
+.dashboard-home .side-header { flex-shrink: 0; }
+.dashboard-home .summary-item { min-width: 0; overflow-wrap: anywhere; }
+.dashboard-home .chart-area { flex: 1; min-height: 80px; padding: 12px 20px; }
+.dashboard-home .bars-container { box-sizing: border-box; height: 100%; padding-top: 8px; }
+.dashboard-home .bar-stack { max-height: calc(100% - 40px); }
+.dashboard-home .breakdown-section {
+  min-height: 0;
+  max-height: 40%;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 20px;
+}
+.dashboard-home .breakdown-list,
+.dashboard-home .activity-list { min-height: 0; overflow-y: auto; }
+.dashboard-home .course-tag,
+.dashboard-home .activity-title { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 850px) {
+  .dashboard-home .dash-grid { grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+  .dashboard-home .summary-strip { padding: 8px 12px; }
+  .dashboard-home .breakdown-section { padding: 8px 12px; }
+}

@@ -2,6 +2,9 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, safeStorage } = require('electron');
 const { fileURLToPath } = require('url');
 const { createKeyManager } = require('./signin-keys');
+const { createCredentialStore } = require('./database-credentials');
+const { createStudyBackups } = require('./study-backups');
+const { createFontPreferences } = require('./font-preferences');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -21,6 +24,8 @@ let tray;
 let quitting = false;
 let signedInUser = null;
 let keyManager;
+let databaseEnvironment = {};
+let starting = true;
 
 const settingsPath = path.join(__dirname, 'settings.json');
 
@@ -61,7 +66,7 @@ function startLeaderboardWorker() {
   };
   try {
     leaderboardWorker = spawn(pythonCommand(), ['-u', path.join(__dirname, 'backend', 'leaderboard_worker.py')], {
-      env: { ...process.env, PYTHONIOENCODING: 'utf-8' }, stdio: 'ignore'
+      env: { ...process.env, ...databaseEnvironment, PYTHONIOENCODING: 'utf-8' }, stdio: 'ignore'
     });
     leaderboardWorker.on('error', failed);
     leaderboardWorker.on('close', failed);
@@ -92,7 +97,7 @@ function startPython() {
 
     try {
       child = spawn(command, ['-u', path.join(__dirname, 'backend', 'db.py')], {
-        env: { ...process.env, PYTHONIOENCODING: 'utf-8' }
+        env: { ...process.env, ...databaseEnvironment, PYTHONIOENCODING: 'utf-8' }
       });
       python = child;
       readline.createInterface({ input: child.stdout }).on('line', line => {
@@ -158,6 +163,26 @@ ipcMain.handle('db', async (event, action, args = {}) => {
   return databaseRequest(action, userActions.has(action) ? { ...args, user_id: signedInUser.UserID } : args);
 });
 
+const studyBackups = createStudyBackups({ dialog, db: databaseRequest, getUser: () => signedInUser });
+ipcMain.handle('study-backup', async (event, action, password) => {
+  requireAppSender(event);
+  return studyBackups(action, password);
+});
+
+let fontPreferences;
+ipcMain.handle('font-settings', async (event, action, fontId) => {
+  requireAppSender(event);
+  if (!fontPreferences) {
+    fontPreferences = createFontPreferences({
+      fontsDirectory: path.join(__dirname, 'src/fonts'),
+      preferencesDirectory: path.join(app.getPath('userData'), 'font-preferences'),
+      getIdentity: () => signedInUser ? [databaseEnvironment.HOURGLASS_DB_HOST,
+        databaseEnvironment.HOURGLASS_DB_USER, databaseEnvironment.HOURGLASS_DB_NAME, signedInUser.Email] : null
+    });
+  }
+  return fontPreferences(action, fontId);
+});
+
 // Key tokens stay in the main process; the renderer only receives user details.
 let authBusy = false;
 ipcMain.handle('signin-key', async (event, action) => {
@@ -206,10 +231,104 @@ function createWindow() {
   return win;
 }
 
+async function connectDatabase() {
+  const legacyPath = path.join(__dirname, 'db-config.json');
+  let legacy = {};
+  try { legacy = JSON.parse(fs.readFileSync(legacyPath, 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw new Error('Cannot read db-config.json. Check its JSON formatting.'); }
+  if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) throw new Error('Invalid database configuration.');
+  const config = {
+    host: process.env.HOURGLASS_DB_HOST ?? legacy.host ?? 'localhost',
+    user: process.env.HOURGLASS_DB_USER ?? legacy.user ?? 'hourglass',
+    database: process.env.HOURGLASS_DB_NAME ?? 'study_tracker'
+  };
+  databaseEnvironment = {
+    HOURGLASS_DB_HOST: config.host, HOURGLASS_DB_USER: config.user,
+    HOURGLASS_DB_NAME: config.database, HOURGLASS_DB_PASSWORD: ''
+  };
+  const store = createCredentialStore({ safeStorage,
+    directory: path.join(app.getPath('userData'), 'database-credentials') });
+  let message = '';
+  let password = process.env.HOURGLASS_DB_PASSWORD;
+  if (password === undefined) {
+    try { password = await store.load(config); }
+    catch { message = 'Your saved password could not be unlocked. Enter it again to connect.'; }
+  }
+  // Legacy plaintext passwords are deliberately not loaded into the new flow.
+  if (password !== null && password !== undefined) {
+    databaseEnvironment.HOURGLASS_DB_PASSWORD = password;
+    try { await startPython(); return; }
+    catch (error) {
+      if (!/No database password|rejected the configured|Access denied/i.test(error.message)) throw error;
+      message = 'MySQL did not accept the password. Enter your app database password again.';
+    }
+  }
+  await new Promise((resolve, reject) => {
+    let busy = false;
+    let completed = false;
+    const win = new BrowserWindow({ width: 520, height: 520, resizable: false,
+      webPreferences: { preload: path.join(__dirname, 'database-preload.js'),
+        contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    win.removeMenu();
+    const setupPath = path.join(__dirname, 'src/html/database-setup.html');
+    const trusted = event => {
+      if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame
+        || event.senderFrame.url !== require('url').pathToFileURL(setupPath).href) {
+        throw new Error('Invalid database setup request.');
+      }
+    };
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', event => event.preventDefault());
+    ipcMain.handle('database-setup-details', async event => {
+      trusted(event);
+      return { ...config, message, secure: await store.available() };
+    });
+    ipcMain.handle('database-setup-connect', async (event, values) => {
+      trusted(event);
+      if (busy) return { error: 'A connection is already in progress.' };
+      if (!values || typeof values.password !== 'string' || !values.password || values.password.length > 4096
+        || typeof values.remember !== 'boolean') return { error: 'Enter a valid password.' };
+      busy = true;
+      try {
+        databaseEnvironment.HOURGLASS_DB_PASSWORD = values.password;
+        await startPython();
+        if (values.remember) {
+          try {
+            await store.save(config, values.password);
+            // Remove an old plaintext password only after its replacement is saved.
+            if (Object.hasOwn(legacy, 'password')) {
+              delete legacy.password;
+              fs.writeFileSync(legacyPath, JSON.stringify(legacy, null, 2) + '\n', { mode: 0o600 });
+            }
+          } catch {
+            dialog.showErrorBox('Password storage needs attention',
+              'Connected, but encrypted storage or removal of the old plaintext password failed. Check your system keyring and db-config.json.');
+          }
+        }
+        completed = true;
+        resolve();
+        setImmediate(() => { if (!win.isDestroyed()) win.close(); });
+        return { ok: true };
+      } catch (error) {
+        const auth = /No database password|rejected the configured|Access denied/i.test(error.message);
+        return { error: auth ? 'MySQL did not accept that password. Please try again.'
+          : 'Could not connect. Check that MySQL is running, the database exists, and Python dependencies are installed.' };
+      } finally { busy = false; }
+    });
+    win.on('closed', () => {
+      ipcMain.removeHandler('database-setup-details');
+      ipcMain.removeHandler('database-setup-connect');
+      if (!completed) { app.quit(); reject(new Error('Database connection canceled.')); }
+    });
+    win.loadFile(setupPath).catch(reject);
+  });
+}
+
 app.whenReady().then(async () => {
   try {
-    await startPython();
+    await connectDatabase();
   } catch (error) {
+    if (quitting) return;
     dialog.showErrorBox('Unable to start Hour Glass',
       'The Python backend could not connect. Check that Python dependencies are installed, '
       + 'MySQL is running, and your database settings are correct.\n\n' + error.message);
@@ -222,6 +341,7 @@ app.whenReady().then(async () => {
     configPath: path.join(app.getPath('userData'), 'signin-key.json'), db: databaseRequest });
 
   const win = createWindow();
+  starting = false;
 
   if (settings.closeToTray) {
     const icon = nativeImage
@@ -245,7 +365,7 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (!starting && process.platform !== 'darwin') app.quit();
 });
 
 app.on('will-quit', () => {

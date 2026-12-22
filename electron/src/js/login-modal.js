@@ -396,6 +396,7 @@ async function showStudyDashboard(user, demo = false) {
     document.title = 'Hour Glass';
   }
   currentUser = user;
+  await window.userFonts.restore(demo);
   elements.openLoginBtn.textContent = demo ? 'Log In' : user.Fname;
   byId('nav-course-controls').hidden = false;
   elements.loginPopup.style.display = 'none';

@@ -37,7 +37,7 @@ html::-webkit-scrollbar {
 html, body {
   margin: 0;
   padding: 0;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--app-font, Arial, Helvetica, sans-serif);
   background-color: #dad7cd; /* Dust Grey */
   color: #344e41;
 }
@@ -159,4 +159,41 @@ html, body {
   padding: 6px 8px;
   border: 1px solid #a3b18a;
   border-radius: 4px;
+}
+
+/* Form controls follow the account's chosen app font. */
+button, input, select, textarea { font-family: inherit; }
+
+/* Keep font controls legible even when a decorative app font is selected. */
+#font-settings { font-family: Arial, Helvetica, sans-serif; }
+#font-settings fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+#font-settings input { width: 100%; box-sizing: border-box; }
+#font-settings .font-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+#font-settings .font-option {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  text-align: left;
+  background: #f7f8f4;
+  color: #344e41;
+  border: 2px solid #d9dfd2;
+}
+#font-settings .font-option[aria-pressed="true"] { border-color: #588157; background: #edf2e7; }
+#font-settings .font-option:focus-visible { outline: 2px solid #344e41; outline-offset: 2px; }
+#font-settings .font-option-name { font: 600 12px Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
+#font-settings .font-option-sample { font-size: 24px; line-height: 1.6; overflow-wrap: anywhere; }
+#font-settings .font-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+#font-settings button:disabled { opacity: 0.55; cursor: default; }
+#font-settings .font-preview-panel { margin: 18px 0; padding: 16px; border: 1px solid #d9dfd2; border-radius: 8px; overflow-wrap: anywhere; }
+#font-settings .font-preview-large { font-size: 28px; line-height: 1.6; }
+#font-settings .font-preview-small { font-size: 14px; line-height: 1.6; }
+@media (max-width: 560px) {
+  #font-settings .font-gallery { grid-template-columns: 1fr; }
 }

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+  <title>Connect Hour Glass</title>
+  <style>
+    body { font: 16px system-ui; background: #202124; color: #eee; padding: 24px; }
+    h1 { font-size: 24px; } label { display: block; margin: 16px 0; }
+    input[type=password] { box-sizing: border-box; width: 100%; padding: 10px; margin-top: 8px; }
+    button { padding: 10px 20px; cursor: pointer; } #status { white-space: pre-wrap; color: #ffcf90; }
+    #connection { overflow-wrap: anywhere; } small { color: #ccc; }
+  </style>
+</head>
+<body>
+  <h1>Connect your database</h1>
+  <p id="connection"></p>
+  <p>Enter the app database password you chose during setup.</p>
+  <form>
+    <label>Password <input id="password" type="password" autocomplete="off" required autofocus></label>
+    <label><input id="remember" type="checkbox" checked> Remember securely on this computer</label>
+    <small id="storage">Your password is encrypted using your system keyring.</small>
+    <p id="status" role="status"></p>
+    <button type="submit">Connect</button>
+  </form>
+  <script src="../js/database-setup.js"></script>
+</body>
+</html>
